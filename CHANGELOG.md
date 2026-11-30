@@ -1,5 +1,17 @@
 # Changelog
 
+## [v3.7.0] - 2026-11-30
+
+### 更新说明
+
+- feat: AI 助理新增外部 AI/MCP 协作与实时无感同步功能
+- docs: 补充外部 AI 协作设计方案、原型与发版前校验规范
+
+### Changelog
+
+- feat: add External AI/MCP collaboration tab and real-time silent document sync to AI assistant
+- docs: add External AI sync design spec, UI prototype, and release pre-flight check rules
+
 ## [v3.6.14] - 2026-11-30
 
 ### 更新说明
