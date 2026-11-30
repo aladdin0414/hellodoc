@@ -1,5 +1,15 @@
 # Changelog
 
+## [v3.6.14] - 2026-11-30
+
+### 更新说明
+
+- feat: 新增导入 Word (.docx) 文档并自动上传内嵌图片
+
+### Changelog
+
+- feat: Support importing Word (.docx) documents via the visual editor toolbar or drag-and-drop, automatically uploading embedded images to the server while preserving formatting
+
 ## [v3.6.13] - 2026-11-27
 
 ### 更新说明
