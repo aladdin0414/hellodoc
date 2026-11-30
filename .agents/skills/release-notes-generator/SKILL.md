@@ -61,4 +61,5 @@ description: Generate bilingual Chinese and English release notes or a changelog
 
 1. 将生成的 Markdown 保存至 `.local/RELEASE_NOTES_<version>.md`。
 2. 检查两种语言的条目数量、顺序、含义和前缀一致。
-3. 向用户汇报结果，提供超链接指向生成的 `.md` 文件，并在回答中展示或提示用户可直接复制到 GitHub Release 界面使用。
+3. **发版前校验（强制）**：若随后要创建 GitHub Release，必须先确认发版脚本（如 `scripts/release.js`）完整输出了结束标记，并通过 `git log -n 2 --oneline` 与 `git ls-remote --tags origin <version>` 核对版本提交与 Tag 已真实推送到远端并指向本次发版提交，严禁在 Tag 尚未推送时直接调用 `gh release create`（防止在旧提交上自动打标并触发重复 CI 打包）。
+4. 向用户汇报结果，提供超链接指向生成的 `.md` 文件，并在回答中展示或提示用户可直接复制到 GitHub Release 界面使用。
