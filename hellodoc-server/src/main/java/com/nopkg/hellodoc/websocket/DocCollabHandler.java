@@ -60,12 +60,8 @@ public class DocCollabHandler extends TextWebSocketHandler {
             return;
         }
 
-        log.info("User {} joined doc {} with session {}", userId, docId, sessionId);
-
-        DocSession savedSession = docSessionService.joinSession(docId, userId, sessionId);
-        if (savedSession != null && savedSession.getUserColor() != null) {
-            session.getAttributes().put("userColor", savedSession.getUserColor());
-        }
+        boolean notifyOnly = Boolean.TRUE.equals(session.getAttributes().get("notifyOnly"));
+        log.info("User {} joined doc {} with session {} (notifyOnly={})", userId, docId, sessionId, notifyOnly);
 
         WebSocketSession safeSession = new ConcurrentWebSocketSessionDecorator(session, 10_000, 512 * 1024);
 
@@ -74,6 +70,16 @@ public class DocCollabHandler extends TextWebSocketHandler {
 
         // 在全局范围内跟踪用户会话
         trackUserSession(userId, safeSession);
+
+        if (notifyOnly) {
+            // 仅通知订阅模式：不写入协作会话/锁表，也不广播 presence
+            return;
+        }
+
+        DocSession savedSession = docSessionService.joinSession(docId, userId, sessionId);
+        if (savedSession != null && savedSession.getUserColor() != null) {
+            session.getAttributes().put("userColor", savedSession.getUserColor());
+        }
 
         // 广播加入消息（join message）
         Map<String, Object> user = new HashMap<>();
@@ -98,6 +104,10 @@ public class DocCollabHandler extends TextWebSocketHandler {
 
         if (docId == null)
             return;
+
+        if (Boolean.TRUE.equals(session.getAttributes().get("notifyOnly"))) {
+            return;
+        }
 
         try {
             WebSocketSession safe = resolveSafeSession(docId, sessionId, session);
@@ -144,9 +154,6 @@ public class DocCollabHandler extends TextWebSocketHandler {
         String sessionId = (String) session.getAttributes().get("sessionId");
 
         if (docId != null && sessionId != null) {
-            docSessionService.leaveSession(sessionId);
-            docLockService.releaseAllLocksForSession(sessionId);
-
             // 从映射中移除
             Map<String, WebSocketSession> sessions = docSessions.get(docId);
             if (sessions != null) {
@@ -156,10 +163,15 @@ public class DocCollabHandler extends TextWebSocketHandler {
                 }
             }
 
-            // 广播离开消息
-            broadcast(docId, sessionId, new WsMessage("presence", Map.of("type", "leave", "sessionId", sessionId)));
+            if (!Boolean.TRUE.equals(session.getAttributes().get("notifyOnly"))) {
+                docSessionService.leaveSession(sessionId);
+                docLockService.releaseAllLocksForSession(sessionId);
 
-            broadcast(docId, sessionId, buildLockStateMessage(docId));
+                // 广播离开消息
+                broadcast(docId, sessionId, new WsMessage("presence", Map.of("type", "leave", "sessionId", sessionId)));
+
+                broadcast(docId, sessionId, buildLockStateMessage(docId));
+            }
         }
 
         Long userId = (Long) session.getAttributes().get("userId");
@@ -185,6 +197,45 @@ public class DocCollabHandler extends TextWebSocketHandler {
                     s.sendMessage(new TextMessage(payload));
                 } catch (Exception e) {
                     log.error("Error sending message to {}", sid, e);
+                }
+            }
+        });
+    }
+
+    /**
+     * 向指定文档的所有在线 WebSocket 会话广播外部更新通知（如 MCP 写入完成）。
+     */
+    public void broadcastDocUpdated(Long docId, Integer version, String source, java.time.OffsetDateTime updatedAt) {
+        if (docId == null) {
+            return;
+        }
+        Map<String, WebSocketSession> sessions = docSessions.get(docId);
+        if (sessions == null || sessions.isEmpty()) {
+            return;
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("docId", docId);
+        data.put("version", version);
+        data.put("source", source != null ? source : "external");
+        if (updatedAt != null) {
+            data.put("updatedAt", updatedAt.toInstant().toString());
+        }
+
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(new WsMessage("doc_updated", data));
+        } catch (IOException e) {
+            log.error("Error serializing doc_updated message for doc {}", docId, e);
+            return;
+        }
+
+        sessions.forEach((sid, s) -> {
+            if (s != null && s.isOpen()) {
+                try {
+                    s.sendMessage(new TextMessage(payload));
+                } catch (Exception e) {
+                    log.error("Error broadcasting doc_updated to session {} for doc {}", sid, docId, e);
                 }
             }
         });

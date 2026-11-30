@@ -31,11 +31,15 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             @org.springframework.lang.NonNull WebSocketHandler wsHandler,
             @org.springframework.lang.NonNull Map<String, Object> attributes) {
 
-        // 检查协作功能是否开启
+        // 检查协作功能是否开启；单人通知订阅（mode=notify）允许建立只读通知通道
+        boolean notifyOnly = isNotifyOnlyRequest(request);
         Boolean collabEnabled = configService.getConfigValue("app.collab.enabled", Boolean.class);
-        if (collabEnabled == null || !collabEnabled) {
+        if (!notifyOnly && (collabEnabled == null || !collabEnabled)) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
+        }
+        if (collabEnabled == null || !collabEnabled) {
+            notifyOnly = true;
         }
 
         // 提取 Token
@@ -60,6 +64,7 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             attributes.put("userId", userId);
             attributes.put("username", username);
             attributes.put("sessionId", UUID.randomUUID().toString());
+            attributes.put("notifyOnly", notifyOnly);
 
             return true;
         } catch (Exception e) {
@@ -74,6 +79,14 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             @org.springframework.lang.NonNull WebSocketHandler wsHandler,
             @org.springframework.lang.Nullable Exception exception) {
         // 不执行任何操作
+    }
+
+    private boolean isNotifyOnlyRequest(ServerHttpRequest request) {
+        if (request instanceof ServletServerHttpRequest) {
+            HttpServletRequest servletRequest = ((ServletServerHttpRequest) request).getServletRequest();
+            return "notify".equalsIgnoreCase(servletRequest.getParameter("mode"));
+        }
+        return false;
     }
 
     private String extractToken(ServerHttpRequest request) {

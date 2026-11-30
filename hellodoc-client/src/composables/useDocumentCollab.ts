@@ -26,11 +26,20 @@ interface CollabDoc {
     type?: string
 }
 
+interface DocUpdatedPayload {
+    docId: number
+    version?: number
+    source?: string
+    updatedAt?: string
+}
+
 interface UseDocumentCollabOptions {
     currentDoc: Ref<CollabDoc | null>
     isCollabFeatureEnabled: Ref<boolean>
+    enableNotifySubscription?: Ref<boolean>
     onSaveBeforeUnlock: () => Promise<boolean>
     onSyncFromServer: () => Promise<boolean>
+    onDocUpdated?: (payload: DocUpdatedPayload) => void
 }
 
 const normalizeNotificationParams = (params: unknown): Record<string, unknown> => {
@@ -167,11 +176,12 @@ export const useDocumentCollab = (options: UseDocumentCollabOptions) => {
     const buildCollabWsUrl = (docId: number) => {
         const token = localStorage.getItem('accessToken') || ''
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-        return `${protocol}//${window.location.host}/ws/doc/${docId}?token=${encodeURIComponent(token)}`
+        const modeParam = options.isCollabFeatureEnabled.value ? '' : '&mode=notify'
+        return `${protocol}//${window.location.host}/ws/doc/${docId}?token=${encodeURIComponent(token)}${modeParam}`
     }
 
     const connectCollab = (docId: number) => {
-        if (!options.isCollabFeatureEnabled.value) return
+        if (!options.isCollabFeatureEnabled.value && !options.enableNotifySubscription?.value) return
         if (collabDocId.value === docId) {
             const ws = collabWs.value
             if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
@@ -212,6 +222,19 @@ export const useDocumentCollab = (options: UseDocumentCollabOptions) => {
                 const data = msg.data || {}
                 if (type === 'notification') {
                     message.info(formatNotificationText(data))
+                    return
+                }
+                if (type === 'doc_updated') {
+                    const updatedDocId = Number(data?.docId ?? docId)
+                    if (updatedDocId === docId) {
+                        const parsedVersion = Number(data?.version)
+                        options.onDocUpdated?.({
+                            docId: updatedDocId,
+                            version: Number.isFinite(parsedVersion) ? parsedVersion : undefined,
+                            source: typeof data?.source === 'string' ? data.source : undefined,
+                            updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : undefined
+                        })
+                    }
                     return
                 }
                 if (type === 'sync' || type === 'reconnect_ack') {
@@ -357,6 +380,7 @@ export const useDocumentCollab = (options: UseDocumentCollabOptions) => {
     watch(
         () => docLock.value?.sessionId ?? null,
         async (newSid, oldSid) => {
+            if (!options.isCollabFeatureEnabled.value) return
             if (newSid === oldSid) return
             if (!options.currentDoc.value?.id || options.currentDoc.value.type !== 'file') return
             if (isLockedByMe.value) return
@@ -365,9 +389,14 @@ export const useDocumentCollab = (options: UseDocumentCollabOptions) => {
     )
 
     watch(
-        () => [options.isCollabFeatureEnabled.value, options.currentDoc.value?.id, options.currentDoc.value?.type] as const,
-        ([enabled, docId, docType]) => {
-            if (!enabled) {
+        () => [
+            options.isCollabFeatureEnabled.value,
+            Boolean(options.enableNotifySubscription?.value),
+            options.currentDoc.value?.id,
+            options.currentDoc.value?.type
+        ] as const,
+        ([collabEnabled, notifyEnabled, docId, docType]) => {
+            if (!collabEnabled && !notifyEnabled) {
                 closeCollab()
                 return
             }

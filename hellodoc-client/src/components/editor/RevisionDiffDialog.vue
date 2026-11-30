@@ -10,6 +10,8 @@ defineProps<{
     diffLoading: boolean
     diffCompareData: { prev: string; current: string }
     isDark: boolean
+    customTitle?: string
+    confirmText?: string
 }>()
 
 const emit = defineEmits<{
@@ -27,7 +29,7 @@ const { t } = useI18n()
                 class="px-6 py-4 border-b border-slate-200/50 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white dark:bg-[#161b22]">
                 <div class="flex items-center space-x-4">
                     <h3 class="text-lg font-bold text-slate-900 dark:text-gray-100">
-                        {{ t('editor.diffTitle', { version: selectedRevision?.version }) }}
+                        {{ customTitle || t('editor.diffTitle', { version: selectedRevision?.version }) }}
                     </h3>
                     <span v-if="diffLoading" class="inline-flex items-center text-xs text-indigo-500 font-medium">
                         <svg class="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
@@ -43,7 +45,7 @@ const { t } = useI18n()
                 <div class="flex items-center space-x-3">
                     <button @click="emit('restore')"
                         class="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-bold text-sm rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors">
-                        {{ t('editor.restoreToRevision') }}
+                        {{ confirmText || t('editor.restoreToRevision') }}
                     </button>
                     <button @click="emit('close')"
                         class="p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800 rounded-xl transition-colors">

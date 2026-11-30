@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import { getDocumentDetail, updateDocument } from '../../api/document'
 import { message } from '../../utils/message'
 import { recordRecentDoc } from '../../utils/recentDocs'
@@ -71,6 +71,8 @@ export const useDocumentEditorCore = (options: UseDocumentEditorCoreOptions) => 
     const conflictedDocId = ref<number | null>(null)
     let conflictedBaseVersion: number | undefined
     let pendingSaveReason: 'manual' | 'auto' | null = null
+    let suppressFormattingDirtyUntil = 0
+    let suppressedDocId: number | null = null
 
     const hasUnsavedChanges = computed(() => {
         if (!options.currentDoc.value) return false
@@ -377,6 +379,35 @@ export const useDocumentEditorCore = (options: UseDocumentEditorCoreOptions) => 
         }
     }
 
+    const applyServerDocument = (data: any) => {
+        const doc = options.currentDoc.value
+        if (!doc || !data || data.id !== doc.id) return false
+        clearSaveTimers()
+        clearLocalDraft(doc.id)
+        conflictedDocId.value = null
+        conflictedBaseVersion = undefined
+        // 编辑器接收外部内容后会做一次渲染序列化微调，短暂抑制误判为“用户未保存修改”
+        suppressedDocId = doc.id
+        suppressFormattingDirtyUntil = Date.now() + 800
+        options.currentDoc.value = data
+        setOriginalFromDoc(data)
+        return true
+    }
+
+    watch(
+        () => options.currentDoc.value?.content,
+        (newContent: string | undefined) => {
+            const doc = options.currentDoc.value
+            if (!doc || doc.id !== suppressedDocId) return
+            if (Date.now() <= suppressFormattingDirtyUntil) {
+                originalDocContent.value = newContent || ''
+                clearSaveTimers()
+            } else {
+                suppressedDocId = null
+            }
+        }
+    )
+
     const versionConflict = computed(() => !!options.currentDoc.value && conflictedDocId.value === options.currentDoc.value.id)
     const discardConflictingDraftAndReload = async () => {
         const id = options.currentDoc.value?.id
@@ -466,6 +497,7 @@ export const useDocumentEditorCore = (options: UseDocumentEditorCoreOptions) => 
         loadDocumentById,
         selectDocument,
         syncCurrentDocFromServer,
+        applyServerDocument,
         scheduleAutoSave,
         scheduleLocalDraftSave,
         flushSaveAndDraft,

@@ -32,6 +32,7 @@ import { useDocumentEditorLifecycle } from '../composables/editor/useDocumentEdi
 import { useDocumentRevisions } from '../composables/editor/useDocumentRevisions'
 import { useDocumentTreeActions } from '../composables/editor/useDocumentTreeActions'
 import { useDocumentUiState } from '../composables/editor/useDocumentUiState'
+import { useAiExternalSync } from '../composables/editor/useAiExternalSync'
 import type { ExposeParam } from 'md-editor-v3'
 import { useTheme } from '../composables/useTheme'
 import { useI18n } from 'vue-i18n'
@@ -342,6 +343,7 @@ const {
     loadDocumentById,
     selectDocument,
     syncCurrentDocFromServer,
+    applyServerDocument,
     scheduleAutoSave,
     scheduleLocalDraftSave,
     flushSaveAndDraft,
@@ -454,6 +456,32 @@ const handleSave = () => {
 }
 
 const isCollabFeatureEnabled = ref(false)
+const enableNotifySubscription = computed(() =>
+    currentDoc.value?.type === 'file' && !(currentDoc.value as any)?.isEncrypted
+)
+const {
+    copyingForAi,
+    waitingForAiSync,
+    aiIntentInput,
+    pendingExternalUpdate,
+    showExternalDiffModal,
+    externalDiffLoading,
+    externalDiffData,
+    copyForAi,
+    handleRemoteDocUpdated,
+    openExternalDiff,
+    closeExternalDiff,
+    applyExternalUpdate,
+    dismissExternalUpdate
+} = useAiExternalSync({
+    kbId: computed(() => props.kbId),
+    currentDoc,
+    hasUnsavedChanges,
+    docLoading,
+    saveBeforeCopy: () => saveDocument({ reason: 'manual' }),
+    onApplyServerDoc: applyServerDocument
+})
+
 const {
     collabState,
     selfSessionId,
@@ -471,8 +499,10 @@ const {
 } = useDocumentCollab({
     currentDoc,
     isCollabFeatureEnabled,
+    enableNotifySubscription,
     onSaveBeforeUnlock: () => saveDocument({ reason: 'manual' }),
-    onSyncFromServer: () => syncCurrentDocFromServer({ force: true, silent: true })
+    onSyncFromServer: () => syncCurrentDocFromServer({ force: true, silent: true }),
+    onDocUpdated: handleRemoteDocUpdated
 })
 
 const {
@@ -993,13 +1023,31 @@ const handleSidebarItemClick = (doc: DocListItem & { depth?: number }, event: Mo
                     <span>{{ t('error.versionConflict') }}</span>
                     <button class="ml-3 underline font-semibold" @click="handleDiscardConflict">{{ t('error.discardDraft') }}</button>
                 </div>
+                <div v-if="pendingExternalUpdate" role="status"
+                    class="px-4 py-2 bg-indigo-50 text-indigo-900 dark:bg-indigo-950/70 dark:text-indigo-100 border-b border-indigo-200/70 dark:border-indigo-800/60 flex items-center justify-between text-sm">
+                    <span class="font-medium">
+                        {{ t('editor.aiSync.banner', { oldVersion: pendingExternalUpdate.baseVersion, newVersion: pendingExternalUpdate.version }) }}
+                    </span>
+                    <div class="flex items-center space-x-3 shrink-0 ml-4">
+                        <button @click="openExternalDiff"
+                            class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors">
+                            {{ t('editor.aiSync.compareAndApply') }}
+                        </button>
+                        <button @click="dismissExternalUpdate"
+                            class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
+                            {{ t('editor.aiSync.dismiss') }}
+                        </button>
+                    </div>
+                </div>
                 <DocumentEditorHeader v-if="!isVisualPreviewMode" :current-doc="currentDoc" :kb-id="kbId" :is-mobile="isMobile"
                     :is-sidebar-visible="isSidebarVisible" :has-unsaved-changes="hasUnsavedChanges"
                     :saving="saving" :is-read-only-by-collab="isReadOnlyByCollab"
                     :is-collab-feature-enabled="isCollabFeatureEnabled" :collab-state="collabState"
                     :collab-state-label="collabStateLabel" :collab-state-dot-class="collabStateDotClass"
                     :active-editors="activeEditors" :is-locked-by-me="isLockedByMe" :doc-lock="docLock"
-                    :lock-owner-label="lockOwnerLabel" :ai-generating="aiGenerating" @toggle-sidebar="toggleSidebar" @save="handleSave"
+                    :lock-owner-label="lockOwnerLabel" :ai-generating="aiGenerating"
+                    :waiting-for-ai-sync="waitingForAiSync"
+                    @toggle-sidebar="toggleSidebar" @save="handleSave"
                     @open-revisions="openRevisions" @toggle-status="handleToggleStatus()"
                     @reconnect-collab="reconnectCollabNow" @release-edit-lock="releaseEditLock"
                     @request-edit-lock="requestEditLock" @open-ai-assistant="handleOpenAiAssistant" />
@@ -1078,6 +1126,11 @@ const handleSidebarItemClick = (doc: DocListItem & { depth?: number }, event: Mo
     <RevisionDiffDialog :visible="showDiffModal" :selected-revision="selectedRevision" :diff-loading="diffLoading"
         :diff-compare-data="diffCompareData" :is-dark="isDark" @close="closeDiffModal"
         @restore="handleRestoreRevision" />
+    <RevisionDiffDialog :visible="showExternalDiffModal" :selected-revision="pendingExternalUpdate"
+        :diff-loading="externalDiffLoading" :diff-compare-data="externalDiffData" :is-dark="isDark"
+        :custom-title="t('editor.aiSync.diffTitle', { version: pendingExternalUpdate?.version ?? '' })"
+        :confirm-text="t('editor.aiSync.applyLatest')"
+        @close="closeExternalDiff" @restore="applyExternalUpdate" />
     <ImagePreview :show="showImagePreview" :src="previewImageSrc" @close="showImagePreview = false" />
 
     <!-- 悬浮 AI 助理唤起按钮 (FAB) -->
@@ -1103,7 +1156,15 @@ const handleSidebarItemClick = (doc: DocListItem & { depth?: number }, event: Mo
         :visible="showAiDrawer"
         :document-context="currentDoc?.content"
         :doc-id="currentDoc?.id"
+        :kb-id="kbId"
+        :doc-version="currentDoc?.version"
+        :is-encrypted="Boolean((currentDoc as any)?.isEncrypted)"
         :is-read-only="isReadOnlyByCollab"
+        :copying-for-ai="copyingForAi"
+        :waiting-for-ai-sync="waitingForAiSync"
+        :ai-intent-input="aiIntentInput"
+        @update:ai-intent-input="aiIntentInput = $event"
+        @copy-for-ai="copyForAi()"
         @update:visible="showAiDrawer = $event"
         @insert-to-doc="handleInsertAiContent"
     />

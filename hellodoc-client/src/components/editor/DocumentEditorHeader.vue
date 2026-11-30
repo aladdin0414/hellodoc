@@ -11,6 +11,7 @@ interface DocLike {
     name: string
     type: string
     status?: string
+    isEncrypted?: boolean
 }
 
 interface ActiveEditor {
@@ -37,6 +38,7 @@ const props = defineProps<{
     docLock: any
     lockOwnerLabel: string
     aiGenerating: boolean
+    waitingForAiSync?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -109,7 +111,10 @@ onUnmounted(() => {
 
             <template v-if="!isMobile">
                 <button v-if="currentDoc.type === 'file'" @click="emit('openAiAssistant')"
-                    class="text-slate-500 dark:text-gray-400 hover:text-indigo-600 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 border border-slate-200/60 dark:border-gray-600 transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
+                    class="p-2 rounded-xl border transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
+                    :class="waitingForAiSync
+                        ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
+                        : 'text-slate-500 dark:text-gray-400 hover:text-indigo-600 hover:bg-slate-50 dark:hover:bg-gray-700 border-slate-200/60 dark:border-gray-600'"
                     :title="t('editor.ai.title')">
                     <svg v-if="aiGenerating" class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

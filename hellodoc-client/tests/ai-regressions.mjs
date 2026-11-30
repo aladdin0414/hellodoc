@@ -34,6 +34,8 @@ async function mount(preserve=false){
  const root=document.createElement('div');document.body.append(root)
  const app=createApp({render:()=>h(Drawer,{...props,'onUpdate:visible':v=>props.visible=v})})
  app.use(i18n).mount(root);props.visible=true;await nextTick();await tick()
+ const chatTabBtn=[...root.querySelectorAll('button')].find(b=>b.textContent?.includes(i18n.global.t('editor.aiSync.tabChat')))
+ if(chatTabBtn){chatTabBtn.click();await nextTick();await tick()}
  return{props,root,close(){app.unmount();root.remove()}}
 }
 async function send(root,text){

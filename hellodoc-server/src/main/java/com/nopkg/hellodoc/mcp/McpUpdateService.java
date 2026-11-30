@@ -10,6 +10,8 @@ import com.nopkg.hellodoc.web.dto.kb.DocUpdateDTO;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
@@ -27,12 +29,20 @@ public class McpUpdateService {
     private final PermissionChecker permissions;
     private final McpDocumentUpdateOperationRepository operations;
     private final ObjectMapper mapper;
+    private final ApplicationEventPublisher eventPublisher;
     @PersistenceContext private EntityManager entityManager;
 
     public McpUpdateService(KbDocumentRepository documents, DocumentService documentService,
                             PermissionChecker permissions, McpDocumentUpdateOperationRepository operations, ObjectMapper mapper) {
+        this(documents, documentService, permissions, operations, mapper, null);
+    }
+
+    @Autowired
+    public McpUpdateService(KbDocumentRepository documents, DocumentService documentService,
+                            PermissionChecker permissions, McpDocumentUpdateOperationRepository operations,
+                            ObjectMapper mapper, ApplicationEventPublisher eventPublisher) {
         this.documents = documents; this.documentService = documentService; this.permissions = permissions;
-        this.operations = operations; this.mapper = mapper;
+        this.operations = operations; this.mapper = mapper; this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -67,6 +77,14 @@ public class McpUpdateService {
         var op = new McpDocumentUpdateOperation(); op.setUserId(user); op.setDocument(updated); op.setRequestId(requestId);
         op.setInputHash(hash); op.setResultVersion(updated.getCurrentVersion()); op.setResultUpdatedAt(updated.getUpdatedAt());
         operations.save(op); entityManager.flush();
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new McpDocumentUpdatedEvent(
+                    documentId,
+                    op.getResultVersion(),
+                    "mcp",
+                    op.getResultUpdatedAt()
+            ));
+        }
         return result(updated.getKb().getId(), documentId, op.getResultVersion(), op.getResultUpdatedAt());
     }
 
