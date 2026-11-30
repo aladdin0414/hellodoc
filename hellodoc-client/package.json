@@ -48,6 +48,7 @@
     "katex": "^0.16.28",
     "lowlight": "^3.3.0",
     "lucide-vue-next": "^0.577.0",
+    "mammoth": "^1.13.0",
     "markdown-it-mark": "^4.0.0",
     "markdown-it-math": "^5.2.1",
     "marked": "^18.0.9",

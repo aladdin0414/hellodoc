@@ -12,6 +12,7 @@ const props = defineProps<{
     paperBgColor?: string
     showPaperColorButton?: boolean
     isExportingWord: boolean
+    isImportingWord?: boolean
     isExportingMarkdown: boolean
     canExportMarkdown: boolean
 }>()
@@ -21,6 +22,7 @@ const emit = defineEmits<{
     'togglePlainTextMode': []
     'togglePreviewMode': []
     'exportWord': []
+    'importWord': [file: File]
     'exportMarkdown': []
     'uploadImg': [files: File[], callback: (urls: string[]) => void]
     'update:paperBgColor': [val: string]
@@ -28,6 +30,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const wordFileInputRef = ref<HTMLInputElement | null>(null)
 const showPaperColorPicker = ref(false)
 const tableButtonRef = ref<HTMLButtonElement | null>(null)
 const paperButtonRef = ref<HTMLButtonElement | null>(null)
@@ -133,6 +136,20 @@ const togglePreviewMode = () => {
 
 const exportWord = () => {
     emit('exportWord')
+}
+
+const triggerImportWord = () => {
+    if (props.isImportingWord) return
+    wordFileInputRef.value?.click()
+}
+
+const handleWordFileChange = (event: Event) => {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (file) {
+        emit('importWord', file)
+    }
+    input.value = ''
 }
 
 const exportMarkdown = () => {
@@ -431,6 +448,31 @@ defineExpose({ closeDropdowns })
                 </div>
                 </Teleport>
             </div>
+            <input
+                ref="wordFileInputRef"
+                type="file"
+                accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
+                class="hidden"
+                @change="handleWordFileChange"
+            />
+            <button
+                v-if="!isPlainTextMode"
+                @click="triggerImportWord"
+                :title="isImportingWord ? t('editor.toolbar.importingWord') : t('editor.toolbar.importWord')"
+                class="toolbar-btn"
+                :class="{ 'opacity-50 cursor-not-allowed': isImportingWord }"
+                :disabled="isImportingWord"
+            >
+                <svg v-if="isImportingWord" class="toolbar-icon toolbar-icon--box animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                </svg>
+                <svg v-else viewBox="0 0 24 24" class="toolbar-icon toolbar-icon--box" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <path d="M14 2v6h6"/>
+                    <path d="M12 12v6"/>
+                    <path d="m9 15 3-3 3 3"/>
+                </svg>
+            </button>
             <button
                 v-if="!isPlainTextMode"
                 @click="exportWord"

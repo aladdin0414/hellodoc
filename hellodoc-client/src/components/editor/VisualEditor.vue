@@ -24,6 +24,7 @@ import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from 'tiptap-markdown'
 import { MermaidBlock } from './extensions/MermaidBlock'
 import { exportHtmlToWord } from './wordExport'
+import { importWordFile, isDocxFile, isLegacyDocFile } from './wordImport'
 import { downloadDocumentZip } from '../../utils/documentExport'
 import { message } from '../../utils/message'
 import 'katex/dist/katex.min.css'
@@ -391,8 +392,24 @@ const editor = useEditor({
                 event.preventDefault()
                 if (!editor.value) return true
                 const dropPos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
-                const insert = createUploadInsertion(editor.value, dropPos)
-                emit('uploadImg', files, urls => insert(uploadedAssets(files, urls)))
+                const docxFiles = files.filter(isDocxFile)
+                const legacyDocFiles = files.filter(f => !isDocxFile(f) && isLegacyDocFile(f))
+                const otherFiles = files.filter(f => !isDocxFile(f) && !isLegacyDocFile(f))
+
+                if (legacyDocFiles.length > 0) {
+                    message.warning(t('editor.toolbar.importWordLegacyUnsupported'))
+                }
+                if (docxFiles.length > 0) {
+                    void (async () => {
+                        for (const docxFile of docxFiles) {
+                            await importWordFromFile(docxFile, dropPos)
+                        }
+                    })()
+                }
+                if (otherFiles.length > 0) {
+                    const insert = createUploadInsertion(editor.value, dropPos)
+                    emit('uploadImg', otherFiles, urls => insert(uploadedAssets(otherFiles, urls)))
+                }
                 return true
             }
             return false
@@ -442,6 +459,7 @@ const pageMode = ref(isNarrowPage.value ? 'full' : savedPageMode())
 const isPlainTextMode = ref(false)
 const isPreviewMode = ref(false)
 const isExportingWord = ref(false)
+const isImportingWord = ref(false)
 const isExportingMarkdown = ref(false)
 const plainTextValue = ref(props.modelValue)
 const toolbarRef = ref<InstanceType<typeof VisualEditorToolbar> | null>(null)
@@ -666,6 +684,32 @@ const togglePlainTextMode = () => {
     })
 }
 
+const importWordFromFile = async (file: File, dropPos?: number) => {
+    if (isImportingWord.value || props.isReadOnly || isPreviewMode.value || !editor.value) return
+    if (isLegacyDocFile(file) && !isDocxFile(file)) {
+        message.warning(t('editor.toolbar.importWordLegacyUnsupported'))
+        return
+    }
+    if (!isDocxFile(file)) return
+
+    isImportingWord.value = true
+    const insert = createUploadInsertion(editor.value, dropPos)
+    try {
+        const html = await importWordFile(file, files => new Promise<string[]>(resolve => {
+            emit('uploadImg', files, urls => resolve(urls))
+        }))
+        if (html) {
+            insert(html)
+        }
+        message.success(t('editor.toolbar.importWordSuccess'))
+    } catch (error) {
+        console.error('Import Word failed:', error)
+        message.error(t('editor.toolbar.importWordFailed'))
+    } finally {
+        isImportingWord.value = false
+    }
+}
+
 const exportWord = async () => {
     if (isExportingWord.value) return
 
@@ -799,12 +843,14 @@ defineExpose({
             :paper-bg-color="props.paperBgColor"
             :show-paper-color-button="props.showPaperColorButton"
             :is-exporting-word="isExportingWord"
+            :is-importing-word="isImportingWord"
             :is-exporting-markdown="isExportingMarkdown"
             :can-export-markdown="!!props.kbId && !!props.docId && !!props.docName"
             @update:paper-bg-color="(val) => emit('update:paperBgColor', val)"
             @toggle-plain-text-mode="togglePlainTextMode"
             @toggle-preview-mode="togglePreviewMode"
             @export-word="exportWord"
+            @import-word="importWordFromFile"
             @export-markdown="exportMarkdown"
             @upload-img="(files, callback) => emit('uploadImg', files, callback)"
         />

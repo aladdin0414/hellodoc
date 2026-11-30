@@ -6,7 +6,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' })
-for (const key of ['window', 'document', 'navigator', 'Node', 'Element', 'HTMLElement', 'SVGElement', 'MutationObserver', 'DOMParser', 'localStorage', 'getComputedStyle']) {
+for (const key of ['window', 'document', 'navigator', 'Node', 'Element', 'HTMLElement', 'SVGElement', 'MutationObserver', 'DOMParser', 'localStorage', 'File', 'getComputedStyle']) {
     Object.defineProperty(globalThis, key, { value: key === 'getComputedStyle' ? dom.window.getComputedStyle.bind(dom.window) : dom.window[key], configurable: true })
 }
 dom.window.document.elementFromPoint = () => null
@@ -15,7 +15,7 @@ globalThis.cancelAnimationFrame = clearTimeout
 const output = new URL('../node_modules/.tmp/editor-regressions.mjs', import.meta.url)
 const { dependencies } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 await build({
-    stdin: { contents: `export { default as VisualEditor } from './src/components/editor/VisualEditor.vue'; export { i18n } from './src/i18n/index.ts'`, resolveDir: new URL('..', import.meta.url).pathname },
+    stdin: { contents: `export { default as VisualEditor } from './src/components/editor/VisualEditor.vue'; export { convertDocxArrayBufferToHtml, isDocxFile, isLegacyDocFile } from './src/components/editor/wordImport.ts'; export { i18n } from './src/i18n/index.ts'`, resolveDir: new URL('..', import.meta.url).pathname },
     bundle: true, format: 'esm', platform: 'node', outfile: output.pathname,
     external: [...Object.keys(dependencies).filter(name => name !== 'tiptap-markdown'), '@tiptap/*', 'prosemirror-*', 'markdown-it', 'markdown-it-*'],
     loader: { '.css': 'empty' },
@@ -31,7 +31,7 @@ await build({
         })
     } }],
 })
-const { VisualEditor, i18n } = await import(output.href)
+const { VisualEditor, convertDocxArrayBufferToHtml, isDocxFile, isLegacyDocFile, i18n } = await import(output.href)
 const { createApp, h, reactive, nextTick } = await import('vue')
 
 // Only presentation node views and Word export are stubbed; editor state and commands are real.
@@ -485,4 +485,29 @@ test('pasting wrapped webpage HTML with images keeps Markdown inside its code bl
         reopened = await mount(c.editor.storage.markdown.getMarkdown())
         assert.equal(reopened.editor.state.doc.child(1).textContent, source)
     } finally { c.close(); reopened?.close() }
+})
+
+test('importing a .docx file extracts embedded images, uploads them, and preserves text', async () => {
+    const htmlToDocxModule = await import('@turbodocx/html-to-docx')
+    const htmlToDocx = htmlToDocxModule.default || htmlToDocxModule
+    // 1x1 透明 PNG
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+    const docxBuffer = await htmlToDocx(`<h1>方案标题</h1><p>第一段正文</p><p><img src="${tinyPng}" /></p>`, null, {})
+    const arrayBuffer = docxBuffer instanceof ArrayBuffer ? docxBuffer : docxBuffer.buffer.slice(docxBuffer.byteOffset, docxBuffer.byteOffset + docxBuffer.byteLength)
+
+    const uploadedFiles = []
+    const html = await convertDocxArrayBufferToHtml(arrayBuffer, async files => {
+        uploadedFiles.push(...files)
+        return files.map((_, idx) => `/api/assets/word-img-${idx + 1}.png`)
+    })
+
+    assert.equal(uploadedFiles.length, 1)
+    assert.equal(uploadedFiles[0].type, 'image/png')
+    assert.match(html, /方案标题/)
+    assert.match(html, /第一段正文/)
+    assert.match(html, /src="\/api\/assets\/word-img-1\.png"/)
+
+    assert.equal(isDocxFile({ name: 'report.docx', type: '' }), true)
+    assert.equal(isLegacyDocFile({ name: 'report.doc', type: '' }), true)
+    assert.equal(isDocxFile({ name: 'report.doc', type: '' }), false)
 })
