@@ -1,7 +1,7 @@
 import request from '../utils/request'
 
 export const getDocuments = (kbId: number) => request.get(`/api/kb/${kbId}/documents`)
-export const getDocumentDetail = (kbId: number, docId: number) => request.get(`/api/kb/${kbId}/documents/${docId}`)
+export const getDocumentDetail = (kbId: number, docId: number, config?: { silent?: boolean }) => request.get(`/api/kb/${kbId}/documents/${docId}`, config as any)
 export const createDocument = (kbId: number, data: any) => request.post(`/api/kb/${kbId}/documents`, data)
 export const updateDocument = (kbId: number, docId: number, data: any) => request.put(`/api/kb/${kbId}/documents/${docId}`, data)
 export const reorderDocuments = (kbId: number, data: { parentId: number, expectedIds: number[], orderedIds: number[] }) => request.post(`/api/kb/${kbId}/documents/reorder`, data)

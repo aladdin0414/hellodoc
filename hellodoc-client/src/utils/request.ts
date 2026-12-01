@@ -180,10 +180,12 @@ request.interceptors.response.use(
             return Promise.reject({ _isCancel: true })
         }
 
-        if (!response) {
-            message.error(i18n.global.t('error.networkError'))
-        } else if (response.status >= 500) {
-            message.error(i18n.global.t('error.systemError'))
+        if (!(error?.config as any)?.silent) {
+            if (!response) {
+                message.error(i18n.global.t('error.networkError'))
+            } else if (response.status >= 500) {
+                message.error(i18n.global.t('error.systemError'))
+            }
         }
 
         console.error('API Error:', error)

@@ -26,4 +26,5 @@ test('useAiExternalSync builds structured MCP prompt, auto-syncs clean docs, and
     assert.match(src, /visibilitychange/)
     assert.match(src, /if \(!options\.hasUnsavedChanges\.value\)/)
     assert.match(src, /applyServerDataDirectly/)
+    assert.match(src, /\{\s*silent:\s*true\s*\}/)
 })

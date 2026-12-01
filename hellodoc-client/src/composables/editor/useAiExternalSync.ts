@@ -175,12 +175,13 @@ export function useAiExternalSync(options: UseAiExternalSyncOptions) {
     const checkExternalUpdateNow = async (force = false) => {
         const doc = options.currentDoc.value
         if (!doc || doc.type !== 'file' || doc.isEncrypted || options.docLoading.value) return
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return
         const now = Date.now()
         if (!force && now - lastVisibilityCheckAt < 1500) return
         lastVisibilityCheckAt = now
 
         try {
-            const data: any = await getDocumentDetail(options.kbId.value, doc.id)
+            const data: any = await getDocumentDetail(options.kbId.value, doc.id, { silent: true })
             if (!options.currentDoc.value || options.currentDoc.value.id !== doc.id) return
             const remoteVersion = getDocVersion(data)
             const localVersion = getDocVersion(options.currentDoc.value)
