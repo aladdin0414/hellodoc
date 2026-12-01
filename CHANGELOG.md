@@ -1,5 +1,17 @@
 # Changelog
 
+## [v3.7.1] - 2026-12-01
+
+### 更新说明
+
+- feat: 重构修订记录与版本比对弹窗并区分展示 MCP 更新
+- fix: 外部更新后台静默检查跳过全局网络异常弹窗
+
+### Changelog
+
+- feat: redesign revision history drawer and diff dialog with MCP update badges
+- fix: suppress global network error toast during silent background update checks
+
 ## [v3.7.0] - 2026-11-30
 
 ### 更新说明
