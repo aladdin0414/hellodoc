@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelloDoc 修订记录重构 — 3 种风格原型对比</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Inter"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .scrollbar-thin::-webkit-scrollbar { width: 5px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 dark:bg-[#0d1117] text-slate-900 dark:text-slate-100 transition-colors duration-200">
+  <header class="sticky top-0 z-30 backdrop-blur bg-white/85 dark:bg-[#161b22]/85 border-b border-slate-200 dark:border-slate-800 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-base font-bold tracking-tight flex items-center gap-2">
+        <span class="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-violet-600 text-white text-xs">V</span>
+        HelloDoc 修订记录页面重构 — 3 种原型方案
+      </h1>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+        对比了时间轴卡片、极简高密度列表与可展开详情工作台；均支持「全部 / MCP 更新 / 手动」筛选与浅深色切换。
+      </p>
+    </div>
+    <button onclick="document.documentElement.classList.toggle('dark')"
+      class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1e242c] hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+      🌓 浅色 / 深色
+    </button>
+  </header>
+
+  <main class="max-w-[1460px] mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-3 gap-7">
+
+    <!-- ==================== 方案 A：紧凑时间轴卡片 ==================== -->
+    <section class="flex flex-col gap-3">
+      <div class="flex items-center justify-between px-1">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">方案 A · 推荐</span>
+          <h2 class="text-sm font-bold">日期分组 + 紧凑卡片时间轴（Linear 风）</h2>
+        </div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-medium">平衡可读与密度</span>
+      </div>
+
+      <div class="h-[680px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161b22] shadow-xl flex flex-col overflow-hidden">
+        <!-- Header -->
+        <div class="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 space-y-3 bg-slate-50/70 dark:bg-[#161b22]">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold">修订记录</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">共 118 个版本 · 支持按来源筛选</p>
+            </div>
+            <button class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800">✕</button>
+          </div>
+          <!-- 筛选胶囊 -->
+          <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-[#0d1117] p-1 rounded-xl border border-slate-200/60 dark:border-slate-800">
+            <button onclick="filterList('a', 'all', this)" class="filter-btn-a flex-1 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-[#1e242c] text-slate-900 dark:text-white shadow-sm">全部</button>
+            <button onclick="filterList('a', 'mcp', this)" class="filter-btn-a flex-1 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">✨ MCP 更新</button>
+            <button onclick="filterList('a', 'manual', this)" class="filter-btn-a flex-1 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">手动保存</button>
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div id="list-a" class="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 方案 B：极简高密度列表 ==================== -->
+    <section class="flex flex-col gap-3">
+      <div class="flex items-center justify-between px-1">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">方案 B</span>
+          <h2 class="text-sm font-bold">极简高密度列表（GitHub Commits 风）</h2>
+        </div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">一屏看更多版本</span>
+      </div>
+
+      <div class="h-[680px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161b22] shadow-xl flex flex-col overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold">修订记录</h3>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-slate-500">118</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <select onchange="filterSelect('b', this.value)" class="text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0d1117] px-2 py-1 focus:outline-none">
+              <option value="all">全部记录</option>
+              <option value="mcp">仅看 MCP 更新</option>
+              <option value="manual">仅看手动保存</option>
+            </select>
+            <button class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+        </div>
+        <div id="list-b" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 scrollbar-thin"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 方案 C：手风琴详情工作台 ==================== -->
+    <section class="flex flex-col gap-3">
+      <div class="flex items-center justify-between px-1">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">方案 C</span>
+          <h2 class="text-sm font-bold">选中展开详情 + 一键恢复（飞书 / Docs 风）</h2>
+        </div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">操作最直观</span>
+      </div>
+
+      <div class="h-[680px] rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#161b22] shadow-xl flex flex-col overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">历史版本</h3>
+            <button class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+          </div>
+          <div class="flex items-center justify-between text-[11px]">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600 dark:text-slate-300">
+              <input type="checkbox" onchange="toggleMcpOnlyC(this.checked)" class="rounded border-slate-300 text-violet-600 focus:ring-violet-500" />
+              <span>仅显示 MCP / 手动重要节点</span>
+            </label>
+            <span class="text-slate-400">点击卡片展开操作</span>
+          </div>
+        </div>
+        <div id="list-c" class="flex-1 overflow-y-auto p-3 space-y-2 scrollbar-thin"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const revisions = [
+      { v: 118, type: 'mcp', label: 'MCP 更新', msg: '通过外部 AI / MCP 替换更新', time: '13:51', date: '今天', author: '李亚春', words: 3420, delta: '+1,280', current: true },
+      { v: 117, type: 'auto', label: '自动保存', msg: '', time: '12:57', date: '今天', author: '李亚春', words: 2140, delta: '+15' },
+      { v: 116, type: 'mcp', label: 'MCP 更新', msg: '通过外部 AI / MCP 替换更新', time: '12:55', date: '今天', author: '李亚春', words: 2125, delta: '+890' },
+      { v: 115, type: 'manual', label: '手动保存', msg: '补充章节结构与案例', time: '12:45', date: '今天', author: '李亚春', words: 1235, delta: '+420' },
+      { v: 114, type: 'auto', label: '自动保存', msg: '', time: '12:38', date: '今天', author: '李亚春', words: 815, delta: '+60' },
+      { v: 113, type: 'auto', label: '自动保存', msg: '', time: '18:20', date: '昨天', author: '李亚春', words: 755, delta: '+120' },
+      { v: 112, type: 'mcp', label: 'MCP 更新', msg: '通过外部 AI / MCP 追加更新', time: '17:05', date: '昨天', author: '李亚春', words: 635, delta: '+635' },
+    ];
+
+    let state = { a: 'all', b: 'all', cImportantOnly: false, cSelected: 118 };
+
+    function badgeClass(type) {
+      if (type === 'mcp') return 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 border border-violet-200/70 dark:border-violet-800/60';
+      if (type === 'manual') return 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60';
+      return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+    }
+
+    function renderA() {
+      const container = document.getElementById('list-a');
+      const items = revisions.filter(r => state.a === 'all' || r.type === state.a);
+      const groups = {};
+      items.forEach(r => { (groups[r.date] = groups[r.date] || []).push(r); });
+
+      container.innerHTML = Object.entries(groups).map(([date, list]) => `
+        <div class="space-y-2.5">
+          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1">${date}</div>
+          <div class="relative pl-4 border-l-2 border-slate-100 dark:border-slate-800 space-y-2.5">
+            ${list.map(r => `
+              <div class="group relative p-3 rounded-xl border transition-all ${r.current
+                ? 'border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/30 dark:bg-indigo-950/20'
+                : 'border-slate-200/70 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-[#161b22]'}">
+                <span class="absolute -left-[21px] top-4 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-[#161b22] ${
+                  r.type === 'mcp' ? 'bg-violet-500' : (r.type === 'manual' ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600')
+                }"></span>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-xs font-bold font-mono">V${r.v}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${badgeClass(r.type)}">${r.type === 'mcp' ? '✨ ' : ''}${r.label}</span>
+                    ${r.current ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">当前</span>' : ''}
+                  </div>
+                  <span class="text-[11px] text-slate-400 font-mono">${r.time}</span>
+                </div>
+                ${r.msg ? `<p class="mt-1.5 text-xs text-slate-600 dark:text-slate-300">${r.msg}</p>` : ''}
+                <div class="mt-2 flex items-center justify-between text-[11px]">
+                  <span class="text-slate-400">${r.author} · ${r.words} 字 <span class="text-emerald-600 dark:text-emerald-400">(${r.delta})</span></span>
+                  <div class="flex items-center gap-2 opacity-85 group-hover:opacity-100">
+                    <button class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">对比</button>
+                    ${!r.current ? '<button class="font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">恢复</button>' : ''}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderB() {
+      const container = document.getElementById('list-b');
+      const items = revisions.filter(r => state.b === 'all' || r.type === state.b);
+      container.innerHTML = items.map(r => `
+        <div class="group px-4 py-2.5 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold font-mono text-slate-800 dark:text-slate-100">V${r.v}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${badgeClass(r.type)}">${r.label}</span>
+              ${r.msg ? `<span class="text-xs text-slate-600 dark:text-slate-300 truncate">${r.msg}</span>` : ''}
+            </div>
+            <div class="mt-1 text-[11px] text-slate-400 flex items-center gap-2">
+              <span>${r.date} ${r.time}</span>
+              <span>·</span>
+              <span>${r.author}</span>
+              <span>·</span>
+              <span class="font-mono">${r.words} 字 (${r.delta})</span>
+            </div>
+          </div>
+          <button class="shrink-0 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 transition">
+            查看更改
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderC() {
+      const container = document.getElementById('list-c');
+      const items = revisions.filter(r => !state.cImportantOnly || r.type !== 'auto');
+      container.innerHTML = items.map(r => {
+        const selected = state.cSelected === r.v;
+        return `
+          <div onclick="selectC(${r.v})" class="cursor-pointer rounded-xl border p-3 transition-all ${selected
+            ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20 shadow-sm'
+            : 'border-slate-200/70 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold font-mono">V${r.v}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${badgeClass(r.type)}">${r.label}</span>
+              </div>
+              <span class="text-[11px] text-slate-400">${r.date} ${r.time}</span>
+            </div>
+            ${selected ? `
+              <div class="mt-2.5 pt-2.5 border-t border-indigo-100 dark:border-indigo-900/50 space-y-2.5">
+                <div class="text-xs text-slate-600 dark:text-slate-300 flex justify-between">
+                  <span>${r.msg || '编辑器自动保存快照'}</span>
+                  <span class="font-mono text-slate-400">${r.words} 字</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button class="flex-1 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">对比与当前差异</button>
+                  ${!r.current ? '<button class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1e242c] text-xs font-semibold hover:bg-slate-50 transition">恢复此版本</button>' : ''}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterList(style, type, btn) {
+      state[style] = type;
+      document.querySelectorAll('.filter-btn-a').forEach(b => {
+        b.className = 'filter-btn-a flex-1 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200';
+      });
+      btn.className = 'filter-btn-a flex-1 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-[#1e242c] text-slate-900 dark:text-white shadow-sm';
+      renderA();
+    }
+
+    function filterSelect(style, val) {
+      state[style] = val;
+      renderB();
+    }
+
+    function toggleMcpOnlyC(checked) {
+      state.cImportantOnly = checked;
+      renderC();
+    }
+
+    function selectC(v) {
+      state.cSelected = v;
+      renderC();
+    }
+
+    renderA(); renderB(); renderC();
+  </script>
+</body>
+</html>

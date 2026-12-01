@@ -86,8 +86,15 @@ public class RevisionServiceImpl implements RevisionService {
     @Override
     @Transactional
     public KbDocumentRevision autoSave(Long docId, String content, Long userId) {
+        return autoSave(docId, content, userId, null);
+    }
+
+    @Override
+    @Transactional
+    public KbDocumentRevision autoSave(Long docId, String content, Long userId, String message) {
         // 可以在此处或控制器中实现简单的频率限制
-        return createRevision(docId, content, RevisionType.AUTO, "Auto save", userId);
+        String resolvedMessage = (message != null && !message.isBlank()) ? message : "Auto save";
+        return createRevision(docId, content, RevisionType.AUTO, resolvedMessage, userId);
     }
 
     @Override

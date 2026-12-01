@@ -22,4 +22,5 @@ public class DocUpdateDTO {
     private String paperBgColor;
     private String paperBgImage;
     private Map<String, Object> extraMeta;
+    private String revisionMessage;
 }

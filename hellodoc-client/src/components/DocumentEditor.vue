@@ -1120,11 +1120,11 @@ const handleSidebarItemClick = (doc: DocListItem & { depth?: number }, event: Mo
     </div>
 
     <RevisionDrawer :visible="showRevisions" :revisions="revisions" :revisions-loading="revisionsLoading"
-        :revisions-page="revisionsPage" :has-more-revisions="hasMoreRevisions" @close="closeRevisions"
+        :revisions-page="revisionsPage" :has-more-revisions="hasMoreRevisions" :current-version="currentDoc?.version" @close="closeRevisions"
         @view-diff="handleViewDiff" @load-more="loadMoreRevisions" />
 
     <RevisionDiffDialog :visible="showDiffModal" :selected-revision="selectedRevision" :diff-loading="diffLoading"
-        :diff-compare-data="diffCompareData" :is-dark="isDark" @close="closeDiffModal"
+        :diff-compare-data="diffCompareData" :is-dark="isDark" :current-version="currentDoc?.version" @close="closeDiffModal"
         @restore="handleRestoreRevision" />
     <RevisionDiffDialog :visible="showExternalDiffModal" :selected-revision="pendingExternalUpdate"
         :diff-loading="externalDiffLoading" :diff-compare-data="externalDiffData" :is-dark="isDark"

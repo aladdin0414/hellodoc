@@ -255,7 +255,7 @@ public class DocumentServiceImpl implements DocumentService {
 
         if (dto.getContent() != null) {
             updateContent(userId, docId, dto.getContent());
-            KbDocumentRevision revision = revisionService.autoSave(docId, dto.getContent(), userId);
+            KbDocumentRevision revision = revisionService.autoSave(docId, dto.getContent(), userId, dto.getRevisionMessage());
             doc.setCurrentVersion(revision.getVersion());
             eventPublisher.publishEvent(new DocumentSavedEvent(docId, dto.getContent()));
         }

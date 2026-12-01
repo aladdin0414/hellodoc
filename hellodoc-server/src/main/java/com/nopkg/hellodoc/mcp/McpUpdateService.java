@@ -72,7 +72,7 @@ public class McpUpdateService {
         String previous = mode.equals("append") ? documentService.getContent(documentId) : "";
         String body = mode.equals("append") ? (previous == null ? "" : previous) + markdown : markdown;
         if (body.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw new McpUpdateException("TOO_LARGE");
-        var dto = new DocUpdateDTO(); dto.setContent(body); dto.setExpectedVersion(version);
+        var dto = new DocUpdateDTO(); dto.setContent(body); dto.setExpectedVersion(version); dto.setRevisionMessage("MCP: " + mode);
         var updated = documentService.update(user, doc.getKb().getId(), documentId, dto);
         var op = new McpDocumentUpdateOperation(); op.setUserId(user); op.setDocument(updated); op.setRequestId(requestId);
         op.setInputHash(hash); op.setResultVersion(updated.getCurrentVersion()); op.setResultUpdatedAt(updated.getUpdatedAt());

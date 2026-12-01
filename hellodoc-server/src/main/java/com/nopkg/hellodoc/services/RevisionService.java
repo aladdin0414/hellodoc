@@ -13,6 +13,8 @@ public interface RevisionService {
 
     KbDocumentRevision autoSave(Long docId, String content, Long userId);
 
+    KbDocumentRevision autoSave(Long docId, String content, Long userId, String message);
+
     void createMilestone(Long docId, String message, Long userId);
 
     Page<KbDocumentRevision> getRevisionHistory(Long docId, Pageable pageable);
