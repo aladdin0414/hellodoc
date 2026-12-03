@@ -51,6 +51,16 @@ import {
     SmartMarkdownTable
 } from './extensions/custom-extensions'
 import VisualEditorToolbar from './VisualEditorToolbar.vue'
+import FindReplaceBar from './FindReplaceBar.vue'
+import TableContextMenu from './TableContextMenu.vue'
+import { SearchAndReplace } from './extensions/SearchAndReplace'
+import {
+    buildSearchRegex,
+    findMatchesInText,
+    replacePlainTextAt,
+    replaceAllPlainText,
+    type TextMatchRange,
+} from './findReplaceUtils'
 import { convertPastedMarkdown, normalizePastedMarkdown } from './pasteMarkdown'
 import ImagePreview from '../ImagePreview.vue'
 import './editor-styles.css'
@@ -83,6 +93,7 @@ const emit = defineEmits<{
 const plainTextRef = ref<HTMLTextAreaElement | null>(null)
 const contentScrollRef = ref<HTMLDivElement | null>(null)
 const hasUserInteracted = ref(false)
+const searchRenderTick = ref(0)
 // User-authored Markdown must not pass through AI output repair rules.
 const pendingInsertions = new Set<() => void>()
 const cancelPendingInsertions = () => {
@@ -236,11 +247,16 @@ const editor = useEditor({
         Placeholder.configure({
             placeholder: props.placeholder || i18n.global.t('editor.startWriting') || 'Start writing...',
         }),
+        SearchAndReplace,
     ],
     content: props.modelValue,
     editable: !props.isReadOnly,
     editorProps: {
         handleDOMEvents: {
+            mousedown: () => {
+                hasUserInteracted.value = true
+                return false
+            },
             paste: (_view, event) => {
                 pastedText = event.clipboardData?.getData('text/plain') || ''
                 return false
@@ -416,6 +432,7 @@ const editor = useEditor({
         },
     },
     onUpdate: ({ editor }) => {
+        searchRenderTick.value++
         const markdown = ((editor.storage as any).markdown as any).getMarkdown()
         if (!hasUserInteracted.value && markdown !== props.modelValue) {
             return
@@ -784,6 +801,35 @@ const onEditorClick = () => {
     toolbarRef.value?.closeDropdowns()
 }
 
+// ===== 表格右键菜单 =====
+const tableMenuVisible = ref(false)
+const tableMenuPos = ref({ x: 0, y: 0 })
+
+const handleTableContextMenu = (event: MouseEvent) => {
+    if (isEffectiveReadOnly.value || isPlainTextMode.value || !editor.value) return
+    const target = event.target as HTMLElement | null
+    const cellEl = target?.closest('td, th') as HTMLElement | null
+    if (!cellEl || !cellEl.closest('.ProseMirror')) return
+
+    event.preventDefault()
+    hasUserInteracted.value = true
+
+    const coords = editor.value.view.posAtCoords({ left: event.clientX, top: event.clientY })
+    if (coords) {
+        const { from, to } = editor.value.state.selection
+        if (coords.pos < from || coords.pos > to) {
+            editor.value.chain().focus().setTextSelection(coords.pos).run()
+        }
+    }
+
+    tableMenuPos.value = { x: event.clientX, y: event.clientY }
+    tableMenuVisible.value = true
+}
+
+const closeTableContextMenu = () => {
+    tableMenuVisible.value = false
+}
+
 const togglePreviewMode = () => {
     isPreviewMode.value = !isPreviewMode.value
 }
@@ -794,11 +840,342 @@ const onPreviewEscape = (event: KeyboardEvent) => {
     }
 }
 
+// ===== 查找与替换 =====
+const showFindReplace = ref(false)
+const showReplaceRow = ref(false)
+const findSearchTerm = ref('')
+const findReplaceTerm = ref('')
+const findCaseSensitive = ref(false)
+const findWholeWord = ref(false)
+const findRegex = ref(false)
+const findReplaceBarRef = ref<InstanceType<typeof FindReplaceBar> | null>(null)
+
+const plainMatches = ref<TextMatchRange[]>([])
+const plainMatchIndex = ref(-1)
+const plainRegexError = ref<string | null>(null)
+
+const isEffectiveReadOnly = computed(() => !!props.isReadOnly || isPreviewMode.value)
+
+const getSearchStorage = () => (editor.value?.storage as any)?.searchAndReplace as
+    | {
+          results: Array<{ from: number; to: number }>
+          currentIndex: number
+          regexError: string | null
+      }
+    | undefined
+
+const activeTotalMatches = computed(() => {
+    searchRenderTick.value
+    if (isPlainTextMode.value) {
+        return plainMatches.value.length
+    }
+    return getSearchStorage()?.results.length ?? 0
+})
+
+const activeCurrentIndex = computed(() => {
+    searchRenderTick.value
+    if (isPlainTextMode.value) {
+        return plainMatchIndex.value
+    }
+    return getSearchStorage()?.currentIndex ?? -1
+})
+
+const activeRegexError = computed(() => {
+    searchRenderTick.value
+    if (isPlainTextMode.value) {
+        return plainRegexError.value
+    }
+    return getSearchStorage()?.regexError ?? null
+})
+
+const refreshPlainTextSearch = (keepIndex = false) => {
+    const { regex, error } = buildSearchRegex(findSearchTerm.value, {
+        caseSensitive: findCaseSensitive.value,
+        wholeWord: findWholeWord.value,
+        regex: findRegex.value,
+    })
+    plainRegexError.value = error
+    if (error || !regex) {
+        plainMatches.value = []
+        plainMatchIndex.value = -1
+        return
+    }
+    const matches = findMatchesInText(plainTextValue.value || '', regex)
+    plainMatches.value = matches
+    if (matches.length === 0) {
+        plainMatchIndex.value = -1
+    } else if (keepIndex && plainMatchIndex.value >= 0) {
+        plainMatchIndex.value = Math.min(plainMatchIndex.value, matches.length - 1)
+    } else {
+        plainMatchIndex.value = 0
+    }
+}
+
+const scrollToCurrentMatch = () => {
+    nextTick(() => {
+        if (isPlainTextMode.value) {
+            const match = plainMatches.value[plainMatchIndex.value]
+            if (match) {
+                syncPlainTextScrollToCursor(match.start)
+            }
+            return
+        }
+        const currentEl = editor.value?.view?.dom?.querySelector('.search-result-current') as HTMLElement | null
+        if (currentEl && typeof currentEl.scrollIntoView === 'function') {
+            currentEl.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
+    })
+}
+
+const syncSearchToActiveMode = (keepIndex = false) => {
+    if (isPlainTextMode.value) {
+        refreshPlainTextSearch(keepIndex)
+    } else if (editor.value) {
+        editor.value.commands.setSearchOptions({
+            caseSensitive: findCaseSensitive.value,
+            wholeWord: findWholeWord.value,
+            regex: findRegex.value,
+        })
+        editor.value.commands.setReplaceTerm(findReplaceTerm.value)
+        editor.value.commands.setSearchTerm(findSearchTerm.value)
+        searchRenderTick.value++
+    }
+    if (findSearchTerm.value) {
+        scrollToCurrentMatch()
+    }
+}
+
+const handleUpdateSearchTerm = (term: string) => {
+    findSearchTerm.value = term
+    if (isPlainTextMode.value) {
+        refreshPlainTextSearch(false)
+    } else if (editor.value) {
+        editor.value.commands.setSearchTerm(term)
+        searchRenderTick.value++
+    }
+    if (term) {
+        scrollToCurrentMatch()
+    }
+}
+
+const handleUpdateReplaceTerm = (term: string) => {
+    findReplaceTerm.value = term
+    if (!isPlainTextMode.value && editor.value) {
+        editor.value.commands.setReplaceTerm(term)
+    }
+}
+
+const handleToggleCaseSensitive = () => {
+    findCaseSensitive.value = !findCaseSensitive.value
+    syncSearchToActiveMode(false)
+}
+
+const handleToggleWholeWord = () => {
+    findWholeWord.value = !findWholeWord.value
+    syncSearchToActiveMode(false)
+}
+
+const handleToggleRegex = () => {
+    findRegex.value = !findRegex.value
+    syncSearchToActiveMode(false)
+}
+
+const handleFindNext = () => {
+    if (isPlainTextMode.value) {
+        if (plainMatches.value.length === 0) return
+        plainMatchIndex.value = (plainMatchIndex.value + 1) % plainMatches.value.length
+    } else if (editor.value) {
+        editor.value.commands.nextSearchResult()
+        searchRenderTick.value++
+    }
+    scrollToCurrentMatch()
+}
+
+const handleFindPrevious = () => {
+    if (isPlainTextMode.value) {
+        if (plainMatches.value.length === 0) return
+        plainMatchIndex.value =
+            (plainMatchIndex.value - 1 + plainMatches.value.length) % plainMatches.value.length
+    } else if (editor.value) {
+        editor.value.commands.previousSearchResult()
+        searchRenderTick.value++
+    }
+    scrollToCurrentMatch()
+}
+
+const handleReplaceCurrent = () => {
+    if (isEffectiveReadOnly.value) return
+    if (isPlainTextMode.value) {
+        const match = plainMatches.value[plainMatchIndex.value]
+        if (!match) return
+        const { regex } = buildSearchRegex(findSearchTerm.value, {
+            caseSensitive: findCaseSensitive.value,
+            wholeWord: findWholeWord.value,
+            regex: findRegex.value,
+        })
+        const { nextText } = replacePlainTextAt(
+            plainTextValue.value || '',
+            match,
+            findReplaceTerm.value,
+            regex,
+            findRegex.value
+        )
+        plainTextValue.value = nextText
+        emit('update:modelValue', nextText)
+        refreshPlainTextSearch(true)
+        nextTick(() => autoResizePlainTextArea())
+        scrollToCurrentMatch()
+        return
+    }
+    if (editor.value) {
+        hasUserInteracted.value = true
+        editor.value.commands.setReplaceTerm(findReplaceTerm.value)
+        editor.value.commands.replaceCurrent()
+        searchRenderTick.value++
+        scrollToCurrentMatch()
+    }
+}
+
+const handleReplaceAll = () => {
+    if (isEffectiveReadOnly.value) return
+    if (isPlainTextMode.value) {
+        if (plainMatches.value.length === 0) return
+        const { regex } = buildSearchRegex(findSearchTerm.value, {
+            caseSensitive: findCaseSensitive.value,
+            wholeWord: findWholeWord.value,
+            regex: findRegex.value,
+        })
+        const nextText = replaceAllPlainText(
+            plainTextValue.value || '',
+            plainMatches.value,
+            findReplaceTerm.value,
+            regex,
+            findRegex.value
+        )
+        plainTextValue.value = nextText
+        emit('update:modelValue', nextText)
+        refreshPlainTextSearch(false)
+        nextTick(() => autoResizePlainTextArea())
+        return
+    }
+    if (editor.value) {
+        hasUserInteracted.value = true
+        editor.value.commands.setReplaceTerm(findReplaceTerm.value)
+        editor.value.commands.replaceAll()
+        searchRenderTick.value++
+    }
+}
+
+const getSelectedTextForSearch = (): string => {
+    if (isPlainTextMode.value) {
+        const textarea = plainTextRef.value
+        if (!textarea) return ''
+        const selected = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd)
+        return selected && !selected.includes('\n') && selected.length <= 200 ? selected : ''
+    }
+    if (!editor.value) return ''
+    const { from, to } = editor.value.state.selection
+    if (from >= to) return ''
+    const selected = editor.value.state.doc.textBetween(from, to, '\n', '')
+    return selected && !selected.includes('\n') && selected.length <= 200 ? selected : ''
+}
+
+const openFindReplace = (withReplace = false) => {
+    const selectedText = getSelectedTextForSearch()
+    if (selectedText) {
+        findSearchTerm.value = selectedText
+    }
+    showFindReplace.value = true
+    showReplaceRow.value = withReplace && !isEffectiveReadOnly.value
+    syncSearchToActiveMode(false)
+    findReplaceBarRef.value?.focusSearchInput(true)
+}
+
+const closeFindReplace = () => {
+    showFindReplace.value = false
+    plainMatches.value = []
+    plainMatchIndex.value = -1
+    plainRegexError.value = null
+    if (editor.value) {
+        editor.value.commands.clearSearch()
+        searchRenderTick.value++
+    }
+    nextTick(() => {
+        if (isPlainTextMode.value) {
+            plainTextRef.value?.focus()
+        } else {
+            editor.value?.commands.focus()
+        }
+    })
+}
+
+const toggleFindReplace = () => {
+    if (showFindReplace.value) {
+        closeFindReplace()
+    } else {
+        openFindReplace(false)
+    }
+}
+
+const onFindReplaceKeydown = (event: KeyboardEvent) => {
+    if (props.pureMode) return
+    const isMod = event.ctrlKey || event.metaKey
+    const keyLower = event.key.toLowerCase()
+
+    if (event.key === 'Escape' && showFindReplace.value) {
+        event.preventDefault()
+        event.stopPropagation()
+        closeFindReplace()
+        return
+    }
+
+    // 存在模态框时让模态框优先处理快捷键
+    if (document.querySelector('[role="dialog"]')) return
+
+    if (isMod && !event.shiftKey && !event.altKey && keyLower === 'f') {
+        event.preventDefault()
+        openFindReplace(false)
+        return
+    }
+
+    if (
+        (isMod && !event.shiftKey && !event.altKey && keyLower === 'h') ||
+        (event.metaKey && event.altKey && keyLower === 'f')
+    ) {
+        event.preventDefault()
+        openFindReplace(true)
+    }
+}
+
 watch(isPlainTextMode, (val) => {
     if (val) {
         nextTick(() => {
             autoResizePlainTextArea()
+            if (showFindReplace.value) {
+                syncSearchToActiveMode(false)
+            }
         })
+    } else if (showFindReplace.value) {
+        nextTick(() => {
+            syncSearchToActiveMode(false)
+        })
+    }
+})
+
+watch(
+    () => props.docId,
+    () => {
+        if (showFindReplace.value) {
+            nextTick(() => {
+                syncSearchToActiveMode(false)
+            })
+        }
+    }
+)
+
+watch(isEffectiveReadOnly, (readonly) => {
+    if (readonly) {
+        showReplaceRow.value = false
     }
 })
 
@@ -808,10 +1185,12 @@ watch(isPreviewMode, (val) => {
 })
 
 onMounted(() => {
+    window.addEventListener('keydown', onFindReplaceKeydown, true)
     window.addEventListener('keydown', onPreviewEscape)
 })
 
 onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onFindReplaceKeydown, true)
     window.removeEventListener('keydown', onPreviewEscape)
 })
 
@@ -819,6 +1198,8 @@ defineExpose({
     focus: () => {
         editor.value?.commands.focus()
     },
+    openFindReplace,
+    closeFindReplace,
     editor
 })
 </script>
@@ -846,9 +1227,11 @@ defineExpose({
             :is-importing-word="isImportingWord"
             :is-exporting-markdown="isExportingMarkdown"
             :can-export-markdown="!!props.kbId && !!props.docId && !!props.docName"
+            :is-find-replace-visible="showFindReplace"
             @update:paper-bg-color="(val) => emit('update:paperBgColor', val)"
             @toggle-plain-text-mode="togglePlainTextMode"
             @toggle-preview-mode="togglePreviewMode"
+            @toggle-find-replace="toggleFindReplace"
             @export-word="exportWord"
             @import-word="importWordFromFile"
             @export-markdown="exportMarkdown"
@@ -860,39 +1243,79 @@ defineExpose({
             <div class="upload-progress-bar-inner"></div>
         </div>
 
-        <!-- Editor Content -->
-        <div ref="contentScrollRef"
-            :class="[
-                'flex-1 w-full overflow-y-auto',
-                editorBgClass
-            ]"
-            @click="handleImageClick"
-            @dblclick="handleImageDblClick"
-        >
-            <div :class="[
-                props.pureMode ? 'w-full !p-0 !bg-transparent !shadow-none !m-0 !min-h-0' :
-                (pageMode === 'portrait' ? 'page-container portrait-container' :
-                pageMode === 'landscape' ? 'page-container landscape-container' :
-                'w-full px-8 pt-8 pb-10 bg-white dark:bg-[#161b22]')
-            ]" :style="getPaperStyle()">
-                <textarea
-                    v-if="isPlainTextMode"
-                    ref="plainTextRef"
-                    :value="plainTextValue"
-                    :placeholder="placeholder || t('editor.startWriting')"
-                    :readonly="isReadOnly || isPreviewMode"
-                    class="w-full min-h-[860px] bg-transparent text-base leading-relaxed text-gray-900 dark:text-gray-100 outline-none resize-none overflow-hidden"
-                    @input="onPlainTextInput"
-                />
-                <editor-content
-                    v-else
-                    :editor="editor"
-                />
+        <!-- Editor Content Wrapper -->
+        <div class="relative flex-1 flex flex-col min-h-0 w-full">
+            <FindReplaceBar
+                ref="findReplaceBarRef"
+                :visible="showFindReplace"
+                :search-term="findSearchTerm"
+                :replace-term="findReplaceTerm"
+                :show-replace="showReplaceRow"
+                :case-sensitive="findCaseSensitive"
+                :whole-word="findWholeWord"
+                :regex="findRegex"
+                :regex-error="activeRegexError"
+                :total-matches="activeTotalMatches"
+                :current-index="activeCurrentIndex"
+                :is-read-only="isEffectiveReadOnly"
+                @update:search-term="handleUpdateSearchTerm"
+                @update:replace-term="handleUpdateReplaceTerm"
+                @update:show-replace="(val) => (showReplaceRow = val)"
+                @toggle-case-sensitive="handleToggleCaseSensitive"
+                @toggle-whole-word="handleToggleWholeWord"
+                @toggle-regex="handleToggleRegex"
+                @next="handleFindNext"
+                @previous="handleFindPrevious"
+                @replace-current="handleReplaceCurrent"
+                @replace-all="handleReplaceAll"
+                @close="closeFindReplace"
+            />
+
+            <!-- Editor Content -->
+            <div ref="contentScrollRef"
+                :class="[
+                    'flex-1 w-full overflow-y-auto',
+                    editorBgClass
+                ]"
+                @click="handleImageClick"
+                @dblclick="handleImageDblClick"
+                @contextmenu="handleTableContextMenu"
+                @scroll="closeTableContextMenu"
+            >
+                <div :class="[
+                    props.pureMode ? 'w-full !p-0 !bg-transparent !shadow-none !m-0 !min-h-0' :
+                    (pageMode === 'portrait' ? 'page-container portrait-container' :
+                    pageMode === 'landscape' ? 'page-container landscape-container' :
+                    'w-full px-8 pt-8 pb-10 bg-white dark:bg-[#161b22]')
+                ]" :style="getPaperStyle()">
+                    <textarea
+                        v-if="isPlainTextMode"
+                        ref="plainTextRef"
+                        :value="plainTextValue"
+                        :placeholder="placeholder || t('editor.startWriting')"
+                        :readonly="isReadOnly || isPreviewMode"
+                        class="w-full min-h-[860px] bg-transparent text-base leading-relaxed text-gray-900 dark:text-gray-100 outline-none resize-none overflow-hidden"
+                        @input="onPlainTextInput"
+                    />
+                    <editor-content
+                        v-else
+                        :editor="editor"
+                    />
+                </div>
             </div>
         </div>
 
         <!-- Image Preview Overlay -->
         <ImagePreview :show="showImagePreview" :src="previewImageSrc" @close="showImagePreview = false" />
+
+        <!-- 表格右键编辑菜单 -->
+        <TableContextMenu
+            :visible="tableMenuVisible"
+            :x="tableMenuPos.x"
+            :y="tableMenuPos.y"
+            :editor="editor"
+            @close="closeTableContextMenu"
+        />
     </div>
 </template>
 

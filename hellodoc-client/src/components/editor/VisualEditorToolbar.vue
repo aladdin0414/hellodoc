@@ -15,12 +15,14 @@ const props = defineProps<{
     isImportingWord?: boolean
     isExportingMarkdown: boolean
     canExportMarkdown: boolean
+    isFindReplaceVisible?: boolean
 }>()
 
 const emit = defineEmits<{
     'update:pageMode': [val: string]
     'togglePlainTextMode': []
     'togglePreviewMode': []
+    'toggleFindReplace': []
     'exportWord': []
     'importWord': [file: File]
     'exportMarkdown': []
@@ -280,6 +282,17 @@ defineExpose({ closeDropdowns })
                     <path d="M8 20h8"/>
                     <path d="M12 16v4"/>
                     <path d="m10 8 5 2-5 2z"/>
+                </svg>
+            </button>
+            <button
+                @click="emit('toggleFindReplace')"
+                :class="{ 'is-active': isFindReplaceVisible }"
+                :title="t('editor.toolbar.findAndReplace')"
+                class="toolbar-btn"
+            >
+                <svg viewBox="0 0 24 24" class="toolbar-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m21 21-4.3-4.3"/>
                 </svg>
             </button>
         </div>

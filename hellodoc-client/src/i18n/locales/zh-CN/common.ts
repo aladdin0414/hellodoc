@@ -584,7 +584,36 @@ export default {
             exportingMarkdown: '导出中...',
             inputLinkUrl: '输入链接地址',
             demoMode: '演示模式',
-            exitDemoMode: '退出演示模式'
+            exitDemoMode: '退出演示模式',
+            findAndReplace: '查找与替换 (Ctrl+F)'
+        },
+        findReplace: {
+            findPlaceholder: '查找...',
+            replacePlaceholder: '替换为...',
+            caseSensitive: '区分大小写',
+            wholeWord: '全字匹配',
+            regex: '使用正则表达式',
+            previous: '上一个 (Shift+Enter)',
+            next: '下一个 (Enter)',
+            close: '关闭 (Esc)',
+            expandReplace: '展开替换',
+            collapseReplace: '收起替换',
+            replaceOne: '替换',
+            replaceAll: '全部替换',
+            noResults: '无结果',
+            invalidRegex: '正则无效'
+        },
+        tableMenu: {
+            addRowBefore: '在上方插入行',
+            addRowAfter: '在下方插入行',
+            deleteRow: '删除当前行',
+            addColumnBefore: '在左侧插入列',
+            addColumnAfter: '在右侧插入列',
+            deleteColumn: '删除当前列',
+            mergeCells: '合并单元格',
+            splitCell: '拆分单元格',
+            toggleHeaderRow: '切换表头行',
+            deleteTable: '删除表格'
         },
         ai: {
             title: 'AI 助手',

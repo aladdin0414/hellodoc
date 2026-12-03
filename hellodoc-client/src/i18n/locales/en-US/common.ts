@@ -584,7 +584,36 @@ export default {
             exportingMarkdown: 'Exporting...',
             inputLinkUrl: 'Enter link URL',
             demoMode: 'Demo Mode',
-            exitDemoMode: 'Exit Demo Mode'
+            exitDemoMode: 'Exit Demo Mode',
+            findAndReplace: 'Find & Replace (Ctrl+F)'
+        },
+        findReplace: {
+            findPlaceholder: 'Find...',
+            replacePlaceholder: 'Replace with...',
+            caseSensitive: 'Match Case',
+            wholeWord: 'Whole Word',
+            regex: 'Use Regular Expression',
+            previous: 'Previous (Shift+Enter)',
+            next: 'Next (Enter)',
+            close: 'Close (Esc)',
+            expandReplace: 'Show Replace',
+            collapseReplace: 'Hide Replace',
+            replaceOne: 'Replace',
+            replaceAll: 'Replace All',
+            noResults: 'No results',
+            invalidRegex: 'Invalid regex'
+        },
+        tableMenu: {
+            addRowBefore: 'Insert row above',
+            addRowAfter: 'Insert row below',
+            deleteRow: 'Delete row',
+            addColumnBefore: 'Insert column left',
+            addColumnAfter: 'Insert column right',
+            deleteColumn: 'Delete column',
+            mergeCells: 'Merge cells',
+            splitCell: 'Split cell',
+            toggleHeaderRow: 'Toggle header row',
+            deleteTable: 'Delete table'
         },
         ai: {
             title: 'AI Assistant',
