@@ -812,6 +812,73 @@
     border-bottom: none !important;
 }
 
+/* 表格获取焦点（正在编辑）时显示方案 A：极浅冷灰呼吸框 + 极淡列线 + 当前单元格微高亮 */
+[data-editor-theme] .visual-editor .ProseMirror .tableWrapper {
+    padding: 0;
+    margin: 16px 0 !important;
+    border-radius: 6px;
+    transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+[data-editor-theme] .visual-editor .ProseMirror .tableWrapper table {
+    margin: 0 !important;
+}
+
+[data-editor-theme] .visual-editor .ProseMirror .tableWrapper th,
+[data-editor-theme] .visual-editor .ProseMirror .tableWrapper td {
+    transition: padding-left 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .tableWrapper.is-table-focused {
+    background: rgba(15, 23, 42, 0.012);
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.dark [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .tableWrapper.is-table-focused,
+[data-editor-theme='linear'] .visual-editor .ProseMirror.ProseMirror-focused .tableWrapper.is-table-focused,
+[data-editor-theme='obsidian'] .visual-editor .ProseMirror.ProseMirror-focused .tableWrapper.is-table-focused {
+    background: rgba(255, 255, 255, 0.02);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.11), 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused th,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused td {
+    box-shadow: inset -1px 0 0 rgba(15, 23, 42, 0.06) !important;
+    padding-left: 12px !important;
+}
+
+.dark [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th,
+.dark [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td,
+[data-editor-theme='linear'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th,
+[data-editor-theme='linear'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td,
+[data-editor-theme='obsidian'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th,
+[data-editor-theme='obsidian'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td {
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.07) !important;
+}
+
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th:first-child,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td:first-child,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused th:first-child,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused td:first-child {
+    padding-left: 12px !important;
+}
+
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th:last-child,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td:last-child,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused th:last-child,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused td:last-child {
+    box-shadow: none !important;
+}
+
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused th.is-active-cell,
+[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused td.is-active-cell {
+    background: rgba(99, 102, 241, 0.045) !important;
+    box-shadow: inset 0 0 0 1.5px rgba(99, 102, 241, 0.35) !important;
+    border-radius: 3px;
+}
+
 /* ==========================================================================
    5. 底部极客状态栏（.kb-geek-statusbar）
    ========================================================================== */

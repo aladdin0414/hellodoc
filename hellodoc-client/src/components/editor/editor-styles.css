@@ -399,6 +399,17 @@
     background: #1e293b;
 }
 
+.ProseMirror.ProseMirror-focused .tableWrapper.is-table-focused {
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.03);
+    border-radius: 6px;
+}
+
+.ProseMirror.ProseMirror-focused .is-table-focused th.is-active-cell,
+.ProseMirror.ProseMirror-focused .is-table-focused td.is-active-cell {
+    background: rgba(99, 102, 241, 0.045);
+    box-shadow: inset 0 0 0 1.5px rgba(99, 102, 241, 0.35);
+}
+
 :is(.ProseMirror, .md-editor-preview.github-theme) .selectedCell:after {
     background: rgba(200, 200, 255, 0.4);
     content: '';
@@ -579,5 +590,27 @@
     border-color: #065f46 !important;
     background: #064e3b !important;
 }
+
+/* ===== 查找与替换匹配高亮 ===== */
+.ProseMirror .search-result {
+    background-color: rgba(250, 204, 21, 0.35);
+    border-radius: 2px;
+}
+
+.dark .ProseMirror .search-result {
+    background-color: rgba(234, 179, 8, 0.28);
+}
+
+.ProseMirror .search-result-current {
+    background-color: rgba(249, 115, 22, 0.45);
+    outline: 1.5px solid rgba(234, 88, 12, 0.8);
+    border-radius: 2px;
+}
+
+.dark .ProseMirror .search-result-current {
+    background-color: rgba(249, 115, 22, 0.42);
+    outline-color: rgba(251, 146, 60, 0.85);
+}
+
 
 

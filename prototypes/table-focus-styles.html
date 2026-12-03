@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelloDoc 表格编辑聚焦样式原型对比</title>
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-paper: #ffffff;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --border-base: rgba(15, 23, 42, 0.09);
+      --border-light: rgba(15, 23, 42, 0.055);
+      --accent: #6366f1;
+    }
+
+    body.dark {
+      --bg-page: #0b0c0e;
+      --bg-paper: #141519;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border-base: rgba(255, 255, 255, 0.12);
+      --border-light: rgba(255, 255, 255, 0.07);
+      --accent: #818cf8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 20px 64px;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .topbar {
+      max-width: 920px;
+      margin: 0 auto 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-base);
+      border-radius: 12px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .topbar p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-base);
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--border-light);
+    }
+
+    .btn.active {
+      background: rgba(99, 102, 241, 0.12);
+      border-color: rgba(99, 102, 241, 0.4);
+      color: var(--accent);
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .card {
+      background: var(--bg-paper);
+      border: 1px solid var(--border-base);
+      border-radius: 14px;
+      padding: 24px 36px 30px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px dashed var(--border-base);
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin: 4px 0 0;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--border-light);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .card.is-focused .badge {
+      background: rgba(99, 102, 241, 0.12);
+      color: var(--accent);
+    }
+
+    /* 基础极简表格（失焦态：5套完全一致） */
+    .table-wrap {
+      margin: 8px -10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      transition: all 0.18s ease;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border: none;
+      font-size: 14px;
+      line-height: 1.7;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border: none;
+      border-bottom: 1px solid var(--border-light);
+      padding: 10px 14px 10px 0;
+      text-align: left;
+      vertical-align: top;
+      outline: none;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    th:not(:first-child),
+    td:not(:first-child) {
+      padding-left: 12px;
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-base);
+      padding-top: 8px;
+      padding-bottom: 9px;
+    }
+
+    td {
+      color: var(--text-secondary);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* ============================================================
+       方案 A：Notion 极浅冷灰呼吸框（极淡灰边 + 柔和微阴影 + 当前格微亮）
+       ============================================================ */
+    .scheme-a.is-focused .table-wrap {
+      background: rgba(15, 23, 42, 0.012);
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    body.dark .scheme-a.is-focused .table-wrap {
+      background: rgba(255, 255, 255, 0.02);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.11), 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+    .scheme-a.is-focused th:not(:last-child),
+    .scheme-a.is-focused td:not(:last-child) {
+      box-shadow: inset -1px 0 0 rgba(15, 23, 42, 0.06);
+    }
+    body.dark .scheme-a.is-focused th:not(:last-child),
+    body.dark .scheme-a.is-focused td:not(:last-child) {
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.07);
+    }
+    .scheme-a.is-focused td.active-cell,
+    .scheme-a.is-focused th.active-cell {
+      background: rgba(99, 102, 241, 0.045);
+      box-shadow: inset 0 0 0 1.5px rgba(99, 102, 241, 0.35);
+      border-radius: 3px;
+    }
+
+    /* ============================================================
+       方案 B：淡靛蓝呼吸光晕（Linear / 现代 SaaS 焦点环）
+       ============================================================ */
+    .scheme-b.is-focused .table-wrap {
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.26), 0 0 0 4px rgba(99, 102, 241, 0.06);
+    }
+    .scheme-b.is-focused th:not(:last-child),
+    .scheme-b.is-focused td:not(:last-child) {
+      box-shadow: inset -1px 0 0 rgba(99, 102, 241, 0.1);
+    }
+    .scheme-b.is-focused td.active-cell,
+    .scheme-b.is-focused th.active-cell {
+      background: rgba(99, 102, 241, 0.06);
+    }
+
+    /* ============================================================
+       方案 C：飞书/语雀无外框轻网格（零外框，仅极淡列线 + 行/格微高亮）
+       ============================================================ */
+    .scheme-c.is-focused th:not(:last-child),
+    .scheme-c.is-focused td:not(:last-child) {
+      box-shadow: inset -1px 0 0 rgba(100, 116, 139, 0.14);
+    }
+    .scheme-c.is-focused tr.active-row td,
+    .scheme-c.is-focused tr.active-row th {
+      background: rgba(15, 23, 42, 0.02);
+    }
+    body.dark .scheme-c.is-focused tr.active-row td,
+    body.dark .scheme-c.is-focused tr.active-row th {
+      background: rgba(255, 255, 255, 0.028);
+    }
+    .scheme-c.is-focused td.active-cell,
+    .scheme-c.is-focused th.active-cell {
+      background: rgba(99, 102, 241, 0.065) !important;
+      box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.28);
+    }
+
+    /* ============================================================
+       方案 D：极简浅灰虚线辅助线（设计稿 / 编辑辅助线语义）
+       ============================================================ */
+    .scheme-d.is-focused .table-wrap {
+      border: 1px dashed rgba(100, 116, 139, 0.3);
+      padding: 7px 9px;
+    }
+    .scheme-d.is-focused th:not(:last-child),
+    .scheme-d.is-focused td:not(:last-child) {
+      border-right: 1px dashed rgba(100, 116, 139, 0.18);
+    }
+    .scheme-d.is-focused td.active-cell,
+    .scheme-d.is-focused th.active-cell {
+      background: rgba(100, 116, 139, 0.05);
+    }
+
+    /* ============================================================
+       方案 E：微灰表面卡片 + 左侧柔和指示条（Editorial 编辑区风格）
+       ============================================================ */
+    .scheme-e.is-focused .table-wrap {
+      background: rgba(241, 245, 249, 0.65);
+      box-shadow: inset 3px 0 0 rgba(99, 102, 241, 0.45);
+      border-radius: 4px 8px 8px 4px;
+    }
+    body.dark .scheme-e.is-focused .table-wrap {
+      background: rgba(255, 255, 255, 0.035);
+      box-shadow: inset 3px 0 0 rgba(129, 140, 248, 0.55);
+    }
+    .scheme-e.is-focused th:not(:last-child),
+    .scheme-e.is-focused td:not(:last-child) {
+      box-shadow: inset -1px 0 0 rgba(100, 116, 139, 0.11);
+    }
+    .scheme-e.is-focused td.active-cell,
+    .scheme-e.is-focused th.active-cell {
+      background: rgba(99, 102, 241, 0.06);
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>表格编辑聚焦态样式原型（5 套方案对比）</h1>
+      <p>点击任意表格单元格可体验「聚焦态 ↔ 失焦态」切换效果；点击空白处失焦。均不使用黑色边框线。</p>
+    </div>
+    <div class="controls">
+      <button class="btn active" id="toggleAllFocus">全部显示聚焦态</button>
+      <button class="btn" id="toggleDark">切换暗黑模式</button>
+    </div>
+  </div>
+
+  <div class="container" id="app"></div>
+
+  <script>
+    const schemes = [
+      {
+        id: 'scheme-a',
+        title: '方案 A · Notion 极浅冷灰呼吸框',
+        desc: '极浅透明灰边 + 微弱投影 + 极淡列线 + 当前格柔和高亮，完全无黑线感'
+      },
+      {
+        id: 'scheme-b',
+        title: '方案 B · 淡靛蓝呼吸光晕（Focus Ring）',
+        desc: '无黑框，用柔和的淡紫蓝光晕环包裹表格，当前单元格微亮，现代感强'
+      },
+      {
+        id: 'scheme-c',
+        title: '方案 C · 飞书 / 语雀无外框轻网格',
+        desc: '彻底去掉外框，仅在编辑时显现极淡竖线、当前行底色与当前单元格微框'
+      },
+      {
+        id: 'scheme-d',
+        title: '方案 D · 浅灰虚线辅助线',
+        desc: '用 1px 浅灰虚线作为“编辑辅助线”，语义明确且比实线轻盈得多'
+      },
+      {
+        id: 'scheme-e',
+        title: '方案 E · 微灰卡片 + 左侧强调指示条',
+        desc: '无四周边框，编辑时表格浮现极浅底色卡片与左侧 3px 柔和强调条'
+      }
+    ]
+
+    const sampleRows = [
+      ['名称', '请求', '数量'],
+      ['网站基础展示', '232', '12'],
+      ['业务台账', '23', '24'],
+      ['财务台账', '23', '36']
+    ]
+
+    const app = document.getElementById('app')
+    let forceAllFocus = true
+
+    function render() {
+      app.innerHTML = ''
+      schemes.forEach((s, idx) => {
+        const card = document.createElement('section')
+        card.className = `card ${s.id} ${forceAllFocus ? 'is-focused' : ''}`
+        card.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">${s.title}</h2>
+              <p class="card-desc">${s.desc}</p>
+            </div>
+            <span class="badge">${forceAllFocus ? '聚焦编辑中' : '未聚焦（极简态）'}</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  ${sampleRows[0].map((c, ci) => `<th contenteditable="true" class="${forceAllFocus && idx >= 0 && ci === 99 ? 'active-cell' : ''}">${c}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${sampleRows.slice(1).map((row, ri) => `
+                  <tr class="${forceAllFocus && ri === 1 ? 'active-row' : ''}">
+                    ${row.map((cell, ci) => `<td contenteditable="true" class="${forceAllFocus && ri === 1 && ci === 1 ? 'active-cell' : ''}">${cell}</td>`).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `
+
+        card.querySelectorAll('th, td').forEach(cell => {
+          cell.addEventListener('focus', () => {
+            card.classList.add('is-focused')
+            card.querySelector('.badge').textContent = '聚焦编辑中'
+            card.querySelectorAll('.active-cell').forEach(el => el.classList.remove('active-cell'))
+            card.querySelectorAll('.active-row').forEach(el => el.classList.remove('active-row'))
+            cell.classList.add('active-cell')
+            cell.closest('tr')?.classList.add('active-row')
+          })
+          cell.addEventListener('blur', () => {
+            setTimeout(() => {
+              if (!forceAllFocus && !card.contains(document.activeElement)) {
+                card.classList.remove('is-focused')
+                card.querySelector('.badge').textContent = '未聚焦（极简态）'
+                card.querySelectorAll('.active-cell').forEach(el => el.classList.remove('active-cell'))
+                card.querySelectorAll('.active-row').forEach(el => el.classList.remove('active-row'))
+              }
+            }, 20)
+          })
+        })
+
+        app.appendChild(card)
+      })
+    }
+
+    render()
+
+    const toggleAllBtn = document.getElementById('toggleAllFocus')
+    toggleAllBtn.addEventListener('click', () => {
+      forceAllFocus = !forceAllFocus
+      toggleAllBtn.classList.toggle('active', forceAllFocus)
+      render()
+    })
+
+    const toggleDarkBtn = document.getElementById('toggleDark')
+    toggleDarkBtn.addEventListener('click', () => {
+      document.body.classList.toggle('dark')
+      toggleDarkBtn.classList.toggle('active', document.body.classList.contains('dark'))
+    })
+  </script>
+</body>
+</html>
