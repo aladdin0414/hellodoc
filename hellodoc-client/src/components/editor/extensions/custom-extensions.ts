@@ -1,5 +1,8 @@
 import { Extension, Node, getHTMLFromFragment, mergeAttributes } from '@tiptap/core'
 import { Fragment } from '@tiptap/pm/model'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import type { EditorView } from '@tiptap/pm/view'
 import { Text } from '@tiptap/extension-text'
 import HardBreak from '@tiptap/extension-hard-break'
 import { Paragraph } from '@tiptap/extension-paragraph'
@@ -432,6 +435,121 @@ export const SmartMarkdownTable = Table.extend({
                 },
             },
         };
+    },
+    addProseMirrorPlugins() {
+        const parentPlugins = this.parent?.() ?? [];
+        const cellMinWidth = this.options.cellMinWidth || 25;
+        const syncTableColWidths = (view: EditorView) => {
+            view.state.doc.descendants((node, pos) => {
+                if (node.type.name !== 'table') return true;
+                const dom = view.nodeDOM(pos) as HTMLElement | null;
+                if (!dom) return false;
+                const tableEl = dom.tagName === 'TABLE' ? dom : dom.querySelector('table');
+                const colgroup = tableEl?.querySelector('colgroup');
+                const firstRow = node.firstChild;
+                if (!colgroup || !firstRow) return false;
+
+                const cols = Array.from(colgroup.children) as HTMLElement[];
+                let colIndex = 0;
+                for (let i = 0; i < firstRow.childCount; i += 1) {
+                    const cell = firstRow.child(i);
+                    const colspan = Number(cell.attrs.colspan) || 1;
+                    const colwidth = Array.isArray(cell.attrs.colwidth) ? cell.attrs.colwidth : null;
+                    for (let j = 0; j < colspan; j += 1, colIndex += 1) {
+                        const colEl = cols[colIndex];
+                        if (!colEl) continue;
+                        const w = colwidth?.[j];
+                        if (w && w > 0) {
+                            const targetWidth = `${Math.max(w, cellMinWidth)}px`;
+                            if (colEl.style.width !== targetWidth) {
+                                colEl.style.width = targetWidth;
+                            }
+                        } else if (colEl.style.width) {
+                            // 清除 @tiptap/extension-table 在撤销 colwidth 后遗留的 <col style="width: ...">
+                            colEl.style.width = '';
+                            colEl.style.minWidth = `${cellMinWidth}px`;
+                        }
+                    }
+                }
+                return false;
+            });
+        };
+
+        return [
+            ...parentPlugins,
+            new Plugin({
+                key: new PluginKey('smartTableFocusDecoration'),
+                props: {
+                    decorations(state) {
+                        const { $from } = state.selection;
+                        const decorations: Decoration[] = [];
+                        let activeCellPos: number | null = null;
+                        let activeCellSize = 0;
+
+                        for (let depth = $from.depth; depth > 0; depth -= 1) {
+                            const node = $from.node(depth);
+                            if (
+                                activeCellPos === null &&
+                                (node.type.name === 'tableCell' || node.type.name === 'tableHeader')
+                            ) {
+                                activeCellPos = $from.before(depth);
+                                activeCellSize = node.nodeSize;
+                            }
+                            if (node.type.name === 'table') {
+                                const tablePos = $from.before(depth);
+                                decorations.push(
+                                    Decoration.node(tablePos, tablePos + node.nodeSize, {
+                                        class: 'is-table-focused',
+                                    })
+                                );
+                                if (activeCellPos !== null) {
+                                    decorations.push(
+                                        Decoration.node(activeCellPos, activeCellPos + activeCellSize, {
+                                            class: 'is-active-cell',
+                                        })
+                                    );
+                                }
+                                return DecorationSet.create(state.doc, decorations);
+                            }
+                        }
+                        return DecorationSet.empty;
+                    },
+                },
+            }),
+            new Plugin({
+                key: new PluginKey('smartTableColWidthSync'),
+                view() {
+                    let pendingFocusRestore = false;
+                    return {
+                        update(view, prevState) {
+                            if (!prevState.doc.eq(view.state.doc)) {
+                                syncTableColWidths(view);
+                            }
+                            const prevResize = prevState.plugins
+                                .find(p => (p as any).key?.startsWith('tableColumnResizing'))
+                                ?.getState(prevState) as { dragging?: unknown } | undefined;
+                            const currResize = view.state.plugins
+                                .find(p => (p as any).key?.startsWith('tableColumnResizing'))
+                                ?.getState(view.state) as { dragging?: unknown } | undefined;
+
+                            // 拖拽结束松开鼠标后恢复编辑器焦点，确保紧接着按 Ctrl/Cmd+Z 可直接撤销
+                            if (prevResize?.dragging && !currResize?.dragging) {
+                                pendingFocusRestore = true;
+                            }
+                            if (pendingFocusRestore) {
+                                pendingFocusRestore = false;
+                                const activeTag = document.activeElement?.tagName;
+                                const isExternalInput =
+                                    activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+                                if (!isExternalInput && !view.hasFocus()) {
+                                    view.focus();
+                                }
+                            }
+                        },
+                    };
+                },
+            }),
+        ];
     },
 });
 

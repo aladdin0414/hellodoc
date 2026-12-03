@@ -24,7 +24,7 @@ await build({
         builder.onResolve({ filter: /\.css$/ }, () => ({ path: 'empty', namespace: 'empty-css' }))
         builder.onLoad({ filter: /.*/, namespace: 'empty-css' }, () => ({ contents: '' }))
         builder.onLoad({ filter: /\.vue$/ }, async ({ path }) => {
-            if (/\/(VisualEditorToolbar|ImagePreview)\.vue$/.test(path)) return { contents: 'export default { render() { return null } }' }
+            if (/\/(VisualEditorToolbar|ImagePreview|FindReplaceBar|TableContextMenu)\.vue$/.test(path)) return { contents: 'export default { render() { return null } }' }
             if (!path.endsWith('/VisualEditor.vue')) return { contents: `import { h } from 'vue'; import { NodeViewWrapper } from '@tiptap/vue-3'; export default { render() { return h(NodeViewWrapper) } }` }
             const { descriptor } = parse(await readFile(path, 'utf8'), { filename: path })
             return { contents: compileScript(descriptor, { id: 'editor-test', inlineTemplate: true }).content, loader: 'ts' }
@@ -510,4 +510,110 @@ test('importing a .docx file extracts embedded images, uploads them, and preserv
     assert.equal(isDocxFile({ name: 'report.docx', type: '' }), true)
     assert.equal(isLegacyDocFile({ name: 'report.doc', type: '' }), true)
     assert.equal(isDocxFile({ name: 'report.doc', type: '' }), false)
+})
+
+test('search and replace matches across inline marks and supports cyclic navigation', async () => {
+    const context = await mount('Hello **world** and hello WORLD\n\nSecond hello line')
+    try {
+        const { editor } = context
+        editor.commands.setSearchTerm('hello')
+        const storage = editor.storage.searchAndReplace
+        assert.equal(storage.results.length, 3)
+        assert.equal(storage.currentIndex, 0)
+
+        editor.commands.nextSearchResult()
+        assert.equal(storage.currentIndex, 1)
+        editor.commands.nextSearchResult()
+        assert.equal(storage.currentIndex, 2)
+        // 循环回到第 0 个
+        editor.commands.nextSearchResult()
+        assert.equal(storage.currentIndex, 0)
+        // 反向循环回到最后一个
+        editor.commands.previousSearchResult()
+        assert.equal(storage.currentIndex, 2)
+
+        editor.commands.clearSearch()
+        assert.equal(storage.results.length, 0)
+        assert.equal(storage.currentIndex, -1)
+    } finally { context.close() }
+})
+
+test('search supports case sensitive, whole word, and regex with invalid pattern safety', async () => {
+    const context = await mount('foo Foo foobar foo123')
+    try {
+        const { editor } = context
+        const storage = editor.storage.searchAndReplace
+
+        editor.commands.setSearchTerm('Foo')
+        editor.commands.setSearchOptions({ caseSensitive: true, wholeWord: false, regex: false })
+        assert.equal(storage.results.length, 1)
+
+        editor.commands.setSearchTerm('foo')
+        editor.commands.setSearchOptions({ caseSensitive: false, wholeWord: true, regex: false })
+        assert.equal(storage.results.length, 2) // 'foo' 和 'Foo'，不匹配 foobar / foo123
+
+        editor.commands.setSearchOptions({ caseSensitive: false, wholeWord: false, regex: true })
+        editor.commands.setSearchTerm('foo\\d+')
+        assert.equal(storage.results.length, 1)
+        assert.equal(storage.regexError, null)
+
+        // 非法正则不崩溃且返回 regexError
+        editor.commands.setSearchTerm('[unclosed')
+        assert.equal(storage.results.length, 0)
+        assert.ok(storage.regexError)
+    } finally { context.close() }
+})
+
+test('replaceCurrent and replaceAll update document and support single undo', async () => {
+    const context = await mount('alpha beta alpha gamma alpha')
+    try {
+        const { editor } = context
+        editor.commands.setSearchTerm('alpha')
+        editor.commands.setReplaceTerm('omega')
+        assert.equal(editor.storage.searchAndReplace.results.length, 3)
+
+        editor.commands.replaceCurrent()
+        assert.equal(editor.state.doc.textContent, 'omega beta alpha gamma alpha')
+        assert.equal(editor.storage.searchAndReplace.results.length, 2)
+
+        editor.commands.replaceAll()
+        assert.equal(editor.state.doc.textContent, 'omega beta omega gamma omega')
+        assert.equal(editor.storage.searchAndReplace.results.length, 0)
+
+        // 一次 undo 撤销全部替换
+        editor.commands.undo()
+        assert.equal(editor.state.doc.textContent, 'omega beta alpha gamma alpha')
+        assert.equal(editor.storage.searchAndReplace.results.length, 2)
+    } finally { context.close() }
+})
+
+test('undoing table colwidth clears stale col inline width style', async () => {
+    const context = await mount('| A | B |\n| --- | --- |\n| 1 | 2 |')
+    try {
+        const { editor } = context
+        const tablePos = 0
+        const tableNode = editor.state.doc.nodeAt(tablePos)
+        assert.equal(tableNode.type.name, 'table')
+
+        // 为第一列两个单元格设置 colwidth: [320]
+        const tr = editor.state.tr
+        tableNode.forEach((row, rowOffset) => {
+            const firstCell = row.firstChild
+            const cellPos = tablePos + 1 + rowOffset + 1
+            tr.setNodeMarkup(cellPos, null, { ...firstCell.attrs, colwidth: [320] })
+        })
+        editor.view.dispatch(tr)
+        await nextTick()
+
+        const colEl = editor.view.dom.querySelector('table colgroup col')
+        assert.ok(colEl)
+        assert.equal(colEl.style.width, '320px')
+
+        // 撤销后 colwidth 恢复为 null，且 <col> 的 style.width 必须被清理
+        editor.commands.undo()
+        await nextTick()
+        const restoredTable = editor.state.doc.nodeAt(tablePos)
+        assert.equal(restoredTable.firstChild.firstChild.attrs.colwidth, null)
+        assert.equal(colEl.style.width, '')
+    } finally { context.close() }
 })

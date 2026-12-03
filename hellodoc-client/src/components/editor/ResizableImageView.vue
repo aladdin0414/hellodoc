@@ -6,7 +6,7 @@ const props = defineProps<{
     node: any
     updateAttributes: (attrs: Record<string, any>) => void
     selected: boolean
-    editor?: { isEditable?: boolean }
+    editor?: { isEditable?: boolean; view?: { hasFocus?: () => boolean; focus?: () => void } }
 }>()
 
 const imgRef = ref<HTMLImageElement | null>(null)
@@ -41,6 +41,9 @@ const startResize = (event: MouseEvent) => {
         document.removeEventListener('mouseup', onMouseUp)
         if (imgRef.value) {
             props.updateAttributes({ width: Math.round(imgRef.value.offsetWidth) })
+            if (props.editor?.view?.hasFocus && !props.editor.view.hasFocus()) {
+                props.editor.view.focus?.()
+            }
         }
     }
 
@@ -71,6 +74,9 @@ const startResizeLeft = (event: MouseEvent) => {
         document.removeEventListener('mouseup', onMouseUp)
         if (imgRef.value) {
             props.updateAttributes({ width: Math.round(imgRef.value.offsetWidth) })
+            if (props.editor?.view?.hasFocus && !props.editor.view.hasFocus()) {
+                props.editor.view.focus?.()
+            }
         }
     }
 
