@@ -1,5 +1,19 @@
 # Changelog
 
+## [v3.8.0] - 2026-12-03
+
+### 更新说明
+
+- style: 优化表格聚焦编辑时的极浅冷灰呼吸框及活动单元格高亮样式
+- fix: 修复调整表格列宽和图片宽度后无法撤销的问题
+- feat: 新增编辑器查找与替换功能及表格右键编辑菜单
+
+### Changelog
+
+- style: refine focused table subtle border ring and active cell highlight
+- fix: resolve undo failures after resizing table columns and images
+- feat: add find & replace panel and table context menu in editor
+
 ## [v3.7.1] - 2026-12-01
 
 ### 更新说明
