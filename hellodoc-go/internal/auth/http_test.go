@@ -69,3 +69,39 @@ func TestAuthBodyLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestCredentialDTOBinding(t *testing.T) {
+	for _, tc := range []struct {
+		body    string
+		want    string
+		invalid bool
+	}{
+		{`{"field":false,"Field":"ignored"}`, "false", false},
+		{`{"field":"first","field":1.2e3}`, "1.2e3", false},
+		{`{"field":"first","field":null,"unknown":[]}`, "", false},
+		{`{"field":{},"field":"later"}`, "", true},
+		{`{"field":[]}`, "", true},
+	} {
+		var field *string
+		err := bindStringFields([]byte(tc.body), map[string]**string{"field": &field})
+		if (err != nil) != tc.invalid || (!tc.invalid && stringValue(field) != tc.want) {
+			t.Errorf("binding %s returned %v, %v", tc.body, field, err)
+		}
+	}
+}
+
+func TestCredentialDTOFieldSets(t *testing.T) {
+	var login loginRequest
+	body := []byte(`{"Username":"ignored","password":true,"nickname":[]}`)
+	if err := json.Unmarshal(body, &login); err != nil || login.Username != nil || stringValue(login.Password) != "true" {
+		t.Fatal("unexpected login binding", err)
+	}
+	var register registerBody
+	if err := json.Unmarshal(body, &register); err == nil {
+		t.Fatal("register accepted an array for nickname")
+	}
+	if err := json.Unmarshal([]byte(`{"username":123,"password":null,"realName":false,"Email":"ignored"}`), &register); err != nil ||
+		stringValue(register.Username) != "123" || register.Password != nil || stringValue(register.realName) != "false" || register.email != nil {
+		t.Fatal("unexpected registration binding", err)
+	}
+}

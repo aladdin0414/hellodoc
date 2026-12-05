@@ -89,7 +89,41 @@ type refreshRequest struct {
 	token string
 }
 
+type loginRequest struct {
+	Username, Password *string
+}
+
+type registerBody struct {
+	loginRequest
+	nickname, realName, email, phone *string
+}
+
+func (r *loginRequest) UnmarshalJSON(body []byte) error {
+	return bindStringFields(body, map[string]**string{"username": &r.Username, "password": &r.Password})
+}
+
+func (r *registerBody) UnmarshalJSON(body []byte) error {
+	return bindStringFields(body, map[string]**string{
+		"username": &r.Username, "password": &r.Password,
+		"nickname": &r.nickname, "realName": &r.realName, "email": &r.email, "phone": &r.phone,
+	})
+}
+
+func stringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
 func (r *refreshRequest) UnmarshalJSON(body []byte) error {
+	var token *string
+	err := bindStringFields(body, map[string]**string{"refreshToken": &token})
+	r.token = stringValue(token)
+	return err
+}
+
+func bindStringFields(body []byte, fields map[string]**string) error {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	opening, err := dec.Token()
 	if err != nil || opening != json.Delim('{') {
@@ -105,21 +139,23 @@ func (r *refreshRequest) UnmarshalJSON(body []byte) error {
 		if err := dec.Decode(&value); err != nil {
 			return err
 		}
-		if name != "refreshToken" {
+		field := fields[name.(string)]
+		if field == nil {
 			continue
 		}
 		switch value[0] {
 		case '{', '[':
 			return errRequest
 		case 'n':
-			r.token = ""
+			*field = nil
 		case '"':
-			if err := json.Unmarshal(value, &r.token); err != nil {
+			if err := json.Unmarshal(value, field); err != nil {
 				return err
 			}
 		default:
 			// Jackson coerces JSON numbers and booleans to strings.
-			r.token = string(value)
+			scalar := string(value)
+			*field = &scalar
 		}
 	}
 	_, err = dec.Token()
@@ -128,7 +164,7 @@ func (r *refreshRequest) UnmarshalJSON(body []byte) error {
 
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
-		req, err := readJSON[struct{ Username, Password *string }](w, r)
+		req, err := readJSON[loginRequest](w, r)
 		if err != nil {
 			writeResult(w, nil, err)
 			return
@@ -141,17 +177,15 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 		writeResult(w, data, err)
 	})
 	mux.HandleFunc("POST /api/auth/register", func(w http.ResponseWriter, r *http.Request) {
-		req, err := readJSON[struct {
-			RegisterRequest
-			Username *string `json:"username"`
-			Password *string `json:"password"`
-		}](w, r)
+		req, err := readJSON[registerBody](w, r)
 		if err != nil || req.Username == nil {
 			writeResult(w, nil, errRequest)
 			return
 		}
-		req.RegisterRequest.Username = *req.Username
-		data, err := s.register(r.Context(), req.RegisterRequest, req.Password)
+		data, err := s.register(r.Context(), RegisterRequest{
+			Username: *req.Username, Nickname: stringValue(req.nickname), RealName: stringValue(req.realName),
+			Email: stringValue(req.email), Phone: stringValue(req.phone),
+		}, req.Password)
 		writeResult(w, data, err)
 	})
 	mux.HandleFunc("POST /api/auth/refresh-token", func(w http.ResponseWriter, r *http.Request) {
