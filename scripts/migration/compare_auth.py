@@ -184,9 +184,18 @@ def run_track(target, engines, binary, capture):
                 WHERE ur.user_id={identity} ORDER BY r.role_code""")
             check("stored roles", "user", roles)
         with service(engines[1], target, secret, binary) as base:
-            info = request(base, "/api/system/info", locale, bearer=login["accessToken"])
+            access = login["accessToken"]
+            info = request(base, "/api/system/info", locale, bearer=access)
             check("public access", 200, info["status"])
             check("public health", "UP", info["body"]["status"])
+            # The public route can return 200 anonymously. Change only the JWT signature
+            # to verify that the receiving service actually checks the supplied Bearer token.
+            signed, encoded_signature = access.rsplit(".", 1)
+            signature = bytearray(decode(encoded_signature))
+            signature[0] ^= 1
+            corrupted = base64.urlsafe_b64encode(signature).decode().rstrip("=")
+            invalid = request(base, "/api/system/info", locale, bearer=f"{signed}.{corrupted}")
+            check("public invalid access", vectors["login.invalidBearer"], invalid)
             rotated = case("refresh-token.success", {"refreshToken": login["refreshToken"]})
             child = claims(rotated["refreshToken"], secret, user, True)
             check("family continuity", old["family"], child["family"])
