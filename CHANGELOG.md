@@ -1,5 +1,15 @@
 # Changelog
 
+## [v3.8.1] - 2026-12-09
+
+### 更新说明
+
+- feat: 优化目录树排序为文件夹优先于文档并调整新建项默认插入位置
+
+### Changelog
+
+- feat: sort folders before documents in the tree and place newly created items right after existing folders
+
 ## [v3.8.0] - 2026-12-03
 
 ### 更新说明
