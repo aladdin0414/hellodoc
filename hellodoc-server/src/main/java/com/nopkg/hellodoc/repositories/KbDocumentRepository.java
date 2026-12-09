@@ -17,6 +17,8 @@ public interface KbDocumentRepository extends JpaRepository<KbDocument, Long> {
 
     List<KbDocument> findByKbIdAndParentIdAndDeletedAtIsNull(Long kbId, Long parentId);
 
+    List<KbDocument> findByKbIdAndParentIsNullAndDeletedAtIsNull(Long kbId);
+
     Optional<KbDocument> findByIdAndDeletedAtIsNull(Long id);
 
     Optional<KbDocument> findByKbIdAndSlugAndDeletedAtIsNull(Long kbId, String slug);

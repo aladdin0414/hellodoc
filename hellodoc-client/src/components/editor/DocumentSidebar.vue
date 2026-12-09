@@ -311,6 +311,24 @@ const getKbIcon = (iconName?: string | null) => {
                 <SearchResultList v-if="sidebarSearchQueryModel.trim()" :results="searchResults" :loading="searchLoading"
                     :query="sidebarSearchQueryModel" @select="emit('searchSelect', $event)" />
                 <template v-else>
+                    <div v-if="inlineCreating && inlineCreateInsertAfterId === null"
+                        class="w-full text-left px-2 py-1.5 rounded-md text-sm flex items-center bg-slate-200/50 dark:bg-slate-800/50"
+                        :style="{ paddingLeft: (inlineCreateDepth * 16 + 8) + 'px' }">
+                        <span class="w-5 mr-1.5 flex-shrink-0"></span>
+                        <template v-if="inlineCreating.type === 'folder'">
+                            <Folder :size="16" class="mr-2 text-blue-500 dark:text-blue-400 shrink-0" />
+                        </template>
+                        <template v-else>
+                            <FileText :size="16" class="mr-2 text-slate-400 shrink-0" />
+                        </template>
+                        <div class="flex-1 min-w-0" @click.stop>
+                            <input :ref="(el) => emit('setInlineCreateInputRef', el)" v-model="inlineCreateNameModel"
+                                type="text"
+                                class="doc-sidebar-inline-input w-full px-2 py-0.5 text-sm bg-slate-50 dark:bg-slate-900 border-2 border-indigo-500 dark:border-indigo-400 rounded shadow-sm focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/30 outline-none text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 selection:bg-indigo-200 dark:selection:bg-indigo-700 selection:text-indigo-900 dark:selection:text-slate-100"
+                                @blur="emit('confirmInlineCreate')" @keyup.enter="emit('confirmInlineCreate')"
+                                @keyup.escape="emit('cancelInlineCreate')" @click.stop />
+                        </div>
+                    </div>
                     <template v-for="doc in orderedDocuments" :key="doc.__key ?? doc.id">
                         <div :data-doc-id="doc.id" @click.stop="emit('itemClick', doc, $event)"
                             @contextmenu.prevent="emit('contextMenu', $event, doc)"
@@ -395,25 +413,6 @@ const getKbIcon = (iconName?: string | null) => {
                             </div>
                         </div>
                     </template>
-
-                    <div v-if="inlineCreating && inlineCreateInsertAfterId === null"
-                        class="w-full text-left px-2 py-1.5 rounded-md text-sm flex items-center bg-slate-200/50 dark:bg-slate-800/50"
-                        :style="{ paddingLeft: (inlineCreateDepth * 16 + 8) + 'px' }">
-                        <span class="w-5 mr-1.5 flex-shrink-0"></span>
-                        <template v-if="inlineCreating.type === 'folder'">
-                            <Folder :size="16" class="mr-2 text-blue-500 dark:text-blue-400 shrink-0" />
-                        </template>
-                        <template v-else>
-                            <FileText :size="16" class="mr-2 text-slate-400 shrink-0" />
-                        </template>
-                        <div class="flex-1 min-w-0" @click.stop>
-                            <input :ref="(el) => emit('setInlineCreateInputRef', el)" v-model="inlineCreateNameModel"
-                                type="text"
-                                class="doc-sidebar-inline-input w-full px-2 py-0.5 text-sm bg-slate-50 dark:bg-slate-900 border-2 border-indigo-500 dark:border-indigo-400 rounded shadow-sm focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-500/30 outline-none text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 selection:bg-indigo-200 dark:selection:bg-indigo-700 selection:text-indigo-900 dark:selection:text-slate-100"
-                                @blur="emit('confirmInlineCreate')" @keyup.enter="emit('confirmInlineCreate')"
-                                @keyup.escape="emit('cancelInlineCreate')" @click.stop />
-                        </div>
-                    </div>
                 </template>
             </div>
         </div>

@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { updateDocument, reorderDocuments } from '../../api/document'
 import { message } from '../../utils/message'
-import { buildOrderedDocuments, sortDocuments } from '../../utils/documentTree'
+import { buildOrderedDocuments, partitionFoldersFirst, resolveConstrainedDropTarget, sortDocuments } from '../../utils/documentTree'
 import { i18n } from '../../i18n'
 
 export interface TreeDocListItem {
@@ -268,9 +268,16 @@ export const useDocumentTreeActions = (options: UseDocumentTreeActionsOptions) =
             return
         }
 
-        const position = getDropPosition(e, doc)
-        dragState.value.overDocId = doc.id
-        dragState.value.dropPosition = position
+        const rawPosition = getDropPosition(e, doc)
+        const constrained = resolveConstrainedDropTarget(
+            options.documents.value,
+            dragging.type,
+            doc,
+            rawPosition,
+            new Set([dragging.id])
+        )
+        dragState.value.overDocId = constrained.targetDoc.id
+        dragState.value.dropPosition = constrained.position
     }
 
     const handleDragEnd = () => {
@@ -298,7 +305,7 @@ export const useDocumentTreeActions = (options: UseDocumentTreeActionsOptions) =
             return
         }
 
-        const position = dragState.value.overDocId === resolvedTargetDoc.id && dragState.value.dropPosition
+        const rawPosition = dragState.value.overDocId === resolvedTargetDoc.id && dragState.value.dropPosition
             ? dragState.value.dropPosition
             : getDropPosition(e, resolvedTargetDoc)
 
@@ -332,23 +339,32 @@ export const useDocumentTreeActions = (options: UseDocumentTreeActionsOptions) =
         if (movingDocs.length === 0) return
 
         const movingIdSet = new Set(movingDocs.map(doc => doc.id))
+        const constrainedDrop = resolveConstrainedDropTarget(
+            options.documents.value,
+            dragging.type,
+            resolvedTargetDoc,
+            rawPosition,
+            movingIdSet
+        )
+        const effectiveTargetDoc = constrainedDrop.targetDoc
+        const position = constrainedDrop.position
         const movePromises: Promise<any>[] = []
 
         if (position === 'inside') {
-            if (resolvedTargetDoc.type !== 'folder') return
+            if (effectiveTargetDoc.type !== 'folder') return
 
             const existingChildren = options.documents.value
-                .filter(d => d.parentId === resolvedTargetDoc.id && !movingIdSet.has(d.id))
+                .filter(d => d.parentId === effectiveTargetDoc.id && !movingIdSet.has(d.id))
                 .sort(sortDocuments)
 
-            const reordered = [...existingChildren, ...movingDocs]
+            const reordered = partitionFoldersFirst([...existingChildren, ...movingDocs])
 
-            if (movingDocs.every(doc => doc.parentId === resolvedTargetDoc.id)) {
-                const expected = options.documents.value.filter(doc => doc.parentId === resolvedTargetDoc.id).sort(sortDocuments)
+            if (movingDocs.every(doc => doc.parentId === effectiveTargetDoc.id)) {
+                const expected = options.documents.value.filter(doc => doc.parentId === effectiveTargetDoc.id).sort(sortDocuments)
                 try {
-                    await reorderDocuments(options.kbId.value, { parentId: resolvedTargetDoc.id,
+                    await reorderDocuments(options.kbId.value, { parentId: effectiveTargetDoc.id,
                         expectedIds: expected.map(doc => doc.id), orderedIds: reordered.map(doc => doc.id) })
-                    expandedFolders.value.add(resolvedTargetDoc.id)
+                    expandedFolders.value.add(effectiveTargetDoc.id)
                     await options.fetchDocuments(true)
                 } catch (error) {
                     console.error('Reorder failed:', error)
@@ -359,7 +375,7 @@ export const useDocumentTreeActions = (options: UseDocumentTreeActionsOptions) =
             }
 
             reordered.forEach((doc, index) => {
-                const desiredParentId = resolvedTargetDoc.id
+                const desiredParentId = effectiveTargetDoc.id
                 const desiredOrderNum = (index + 1) * ORDER_SPACING
 
                 if (doc.parentId === desiredParentId && doc.orderNum === desiredOrderNum) return
@@ -377,19 +393,20 @@ export const useDocumentTreeActions = (options: UseDocumentTreeActionsOptions) =
             })
 
             options.documents.value = [...options.documents.value]
-            expandedFolders.value.add(resolvedTargetDoc.id)
+            expandedFolders.value.add(effectiveTargetDoc.id)
         } else {
-            const newParentId = resolvedTargetDoc.parentId
+            const newParentId = effectiveTargetDoc.parentId
             const siblings = options.documents.value
                 .filter(d => d.parentId === newParentId && !movingIdSet.has(d.id))
                 .sort(sortDocuments)
 
-            const targetIndex = siblings.findIndex(d => d.id === resolvedTargetDoc.id)
+            const targetIndex = siblings.findIndex(d => d.id === effectiveTargetDoc.id)
             if (targetIndex === -1) return
 
             const insertIndex = position === 'before' ? targetIndex : targetIndex + 1
-            const reordered = [...siblings]
-            reordered.splice(insertIndex, 0, ...movingDocs)
+            const spliced = [...siblings]
+            spliced.splice(insertIndex, 0, ...movingDocs)
+            const reordered = partitionFoldersFirst(spliced)
 
             if (movingDocs.every(doc => doc.parentId === newParentId)) {
                 const expected = options.documents.value.filter(doc => doc.parentId === newParentId).sort(sortDocuments)
@@ -458,8 +475,15 @@ export const useDocumentTreeActions = (options: UseDocumentTreeActionsOptions) =
                 }
                 e.preventDefault()
                 if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-                dragState.value.overDocId = firstDoc.id
-                dragState.value.dropPosition = 'before'
+                const constrained = resolveConstrainedDropTarget(
+                    options.documents.value,
+                    dragging.type,
+                    firstDoc,
+                    'before',
+                    new Set([dragging.id])
+                )
+                dragState.value.overDocId = constrained.targetDoc.id
+                dragState.value.dropPosition = constrained.position
                 return
             }
         }
@@ -476,8 +500,15 @@ export const useDocumentTreeActions = (options: UseDocumentTreeActionsOptions) =
                 }
                 e.preventDefault()
                 if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-                dragState.value.overDocId = lastDoc.id
-                dragState.value.dropPosition = 'after'
+                const constrained = resolveConstrainedDropTarget(
+                    options.documents.value,
+                    dragging.type,
+                    lastDoc,
+                    'after',
+                    new Set([dragging.id])
+                )
+                dragState.value.overDocId = constrained.targetDoc.id
+                dragState.value.dropPosition = constrained.position
                 return
             }
         }

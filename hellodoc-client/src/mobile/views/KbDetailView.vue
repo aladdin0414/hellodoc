@@ -849,12 +849,13 @@ const handleSelectDoc = async (docId: number, options?: { mode?: 'edit' | 'previ
 }
 
 const sortNodes = (a: DocNode, b: DocNode) => {
-  const orderA = a.orderNum ?? a.sortOrder ?? 0
-  const orderB = b.orderNum ?? b.sortOrder ?? 0
-  if (orderA !== orderB) return orderA - orderB
+  // 文件夹永远排在文档前面
   const typeA = a.type === 'folder' ? 0 : 1
   const typeB = b.type === 'folder' ? 0 : 1
   if (typeA !== typeB) return typeA - typeB
+  const orderA = a.orderNum ?? a.sortOrder ?? 0
+  const orderB = b.orderNum ?? b.sortOrder ?? 0
+  if (orderA !== orderB) return orderA - orderB
   const nameA = a.title || a.name || ''
   const nameB = b.title || b.name || ''
   return nameA.localeCompare(nameB, 'zh-CN')

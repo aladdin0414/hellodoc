@@ -276,4 +276,75 @@ public class DocumentServiceTest {
         assertEquals("![diagram](assets/42_diagram.png)",
                 new String(entries.get("Guide.md"), StandardCharsets.UTF_8));
     }
+
+    @Test
+    public void testCreatePlacesNewItemAfterLastFolderAndBeforeFirstFile() {
+        Long userId = 1L;
+        Long kbId = 2L;
+        KbKnowledgeBase kb = new KbKnowledgeBase();
+        kb.setId(kbId);
+
+        KbDocument folder = new KbDocument();
+        folder.setId(10L);
+        folder.setType(DocType.FOLDER);
+        folder.setOrderNum(10000);
+
+        KbDocument file = new KbDocument();
+        file.setId(11L);
+        file.setType(DocType.FILE);
+        file.setOrderNum(20000);
+
+        when(kbService.getKnowledgeBase(kbId)).thenReturn(kb);
+        when(documentRepository.findByKbIdAndParentIsNullAndDeletedAtIsNull(kbId))
+                .thenReturn(List.of(file, folder));
+        when(documentRepository.save(any(KbDocument.class))).thenAnswer(i -> {
+            KbDocument d = i.getArgument(0);
+            d.setId(99L);
+            return d;
+        });
+
+        DocCreateDTO dto = new DocCreateDTO();
+        dto.setName("New Doc");
+        dto.setType(DocType.FILE);
+
+        KbDocument created = documentService.create(userId, kbId, dto);
+        assertEquals(15000, created.getOrderNum());
+    }
+
+    @Test
+    public void testCreateRebalancesWhenGapBetweenFolderAndFileIsInsufficient() {
+        Long userId = 1L;
+        Long kbId = 2L;
+        KbKnowledgeBase kb = new KbKnowledgeBase();
+        kb.setId(kbId);
+
+        KbDocument folder = new KbDocument();
+        folder.setId(10L);
+        folder.setType(DocType.FOLDER);
+        folder.setOrderNum(100);
+
+        KbDocument file = new KbDocument();
+        file.setId(11L);
+        file.setType(DocType.FILE);
+        file.setOrderNum(101);
+
+        when(kbService.getKnowledgeBase(kbId)).thenReturn(kb);
+        when(documentRepository.findByKbIdAndParentIsNullAndDeletedAtIsNull(kbId))
+                .thenReturn(List.of(file, folder));
+        when(documentRepository.save(any(KbDocument.class))).thenAnswer(i -> {
+            KbDocument d = i.getArgument(0);
+            d.setId(99L);
+            return d;
+        });
+
+        DocCreateDTO dto = new DocCreateDTO();
+        dto.setName("New Folder");
+        dto.setType(DocType.FOLDER);
+
+        KbDocument created = documentService.create(userId, kbId, dto);
+        assertEquals(15000, created.getOrderNum());
+        assertEquals(10000, folder.getOrderNum());
+        assertEquals(20000, file.getOrderNum());
+        verify(documentRepository, times(1)).saveAll(any());
+    }
 }

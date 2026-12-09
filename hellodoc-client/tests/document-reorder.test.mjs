@@ -17,7 +17,7 @@ const { useDocumentTreeActions } = await import(output.href)
 
 test('moving a document within a directory submits one atomic order with the observed sibling order', async () => {
     globalThis.reorderCalls = []
-    const documents = ref([{ id: 1, name: 'A', type: 'file', parentId: null, orderNum: 1 }, { id: 2, name: 'B', type: 'folder', parentId: null, orderNum: 2 }])
+    const documents = ref([{ id: 1, name: 'A', type: 'file', parentId: null, orderNum: 1 }, { id: 2, name: 'B', type: 'file', parentId: null, orderNum: 2 }])
     const actions = useDocumentTreeActions({ kbId: ref(9), documents, sidebarSearchQuery: ref(''), isMobile: ref(false), activeDocId: ref(null), selectDocument: () => true, fetchDocuments: async () => {} })
     await actions.handleMove(documents.value[1], 'up')
     assert.deepEqual(globalThis.reorderCalls, [['reorder', 9, { parentId: 0, expectedIds: [1, 2], orderedIds: [2, 1] }]])
@@ -25,7 +25,7 @@ test('moving a document within a directory submits one atomic order with the obs
 
 test('dragging siblings also submits one atomic order', async () => {
     globalThis.reorderCalls = []
-    const documents = ref([{ id: 1, name: 'A', type: 'file', parentId: 8, orderNum: 1 }, { id: 2, name: 'B', type: 'folder', parentId: 8, orderNum: 2 }])
+    const documents = ref([{ id: 1, name: 'A', type: 'folder', parentId: 8, orderNum: 1 }, { id: 2, name: 'B', type: 'folder', parentId: 8, orderNum: 2 }])
     const actions = useDocumentTreeActions({ kbId: ref(9), documents, sidebarSearchQuery: ref(''), isMobile: ref(false), activeDocId: ref(null), selectDocument: () => true, fetchDocuments: async () => {} })
     actions.dragState.value = { draggingDoc: documents.value[1], overDocId: 1, dropPosition: 'before' }
     await actions.handleDrop({ preventDefault() {}, dataTransfer: { getData: () => '' } }, documents.value[0])

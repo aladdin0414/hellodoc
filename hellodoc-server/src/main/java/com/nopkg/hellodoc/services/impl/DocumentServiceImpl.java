@@ -69,6 +69,74 @@ public class DocumentServiceImpl implements DocumentService {
     private static final Pattern MANAGED_MARKDOWN_IMAGE = Pattern.compile(
             "(!\\[[^\\]]*\\]\\()(/api/assets/(\\d+)/raw)(\\))");
 
+    private static final int ORDER_SPACING = 10000;
+
+    /**
+     * 计算新建节点默认 orderNum：
+     * 紧接在同级最后一个已有文件夹之后（若无文件夹则放在同级最前面）。
+     * 当最后一个文件夹与第一个文档之间间隙不足时，先按“文件夹在前、文档在后”重排同级 orderNum 再插入。
+     */
+    private int computeDefaultInsertOrderNum(Long kbId, Long parentId) {
+        List<KbDocument> siblings = new java.util.ArrayList<>(
+                parentId != null
+                        ? documentRepository.findByKbIdAndParentIdAndDeletedAtIsNull(kbId, parentId)
+                        : documentRepository.findByKbIdAndParentIsNullAndDeletedAtIsNull(kbId)
+        );
+        if (siblings.isEmpty()) {
+            return ORDER_SPACING;
+        }
+
+        siblings.sort(Comparator
+                .comparing((KbDocument d) -> d.getType() == DocType.FOLDER ? 0 : 1)
+                .thenComparing(d -> d.getOrderNum() == null ? Integer.MAX_VALUE : d.getOrderNum())
+                .thenComparing(KbDocument::getId));
+
+        int lastFolderIndex = -1;
+        for (int i = 0; i < siblings.size(); i++) {
+            if (siblings.get(i).getType() == DocType.FOLDER) {
+                lastFolderIndex = i;
+            }
+        }
+
+        if (lastFolderIndex == -1) {
+            int firstOrder = siblings.get(0).getOrderNum() == null ? 0 : siblings.get(0).getOrderNum();
+            return firstOrder - ORDER_SPACING;
+        }
+
+        if (lastFolderIndex == siblings.size() - 1) {
+            int lastFolderOrder = siblings.get(lastFolderIndex).getOrderNum() == null
+                    ? 0
+                    : siblings.get(lastFolderIndex).getOrderNum();
+            return lastFolderOrder + ORDER_SPACING;
+        }
+
+        int lastFolderOrder = siblings.get(lastFolderIndex).getOrderNum() == null
+                ? 0
+                : siblings.get(lastFolderIndex).getOrderNum();
+        int firstFileOrder = siblings.get(lastFolderIndex + 1).getOrderNum() == null
+                ? 0
+                : siblings.get(lastFolderIndex + 1).getOrderNum();
+
+        if ((long) firstFileOrder - (long) lastFolderOrder > 1L) {
+            return (int) (((long) lastFolderOrder + (long) firstFileOrder) / 2L);
+        }
+
+        // 间隙不足或历史数据倒挂/相等时，按当前同级顺序以 10000 为步长重排
+        List<KbDocument> changed = new java.util.ArrayList<>();
+        for (int i = 0; i < siblings.size(); i++) {
+            int desiredOrder = (i + 1) * ORDER_SPACING;
+            KbDocument sibling = siblings.get(i);
+            if (!Integer.valueOf(desiredOrder).equals(sibling.getOrderNum())) {
+                sibling.setOrderNum(desiredOrder);
+                changed.add(sibling);
+            }
+        }
+        if (!changed.isEmpty()) {
+            documentRepository.saveAll(changed);
+        }
+        return (lastFolderIndex + 1) * ORDER_SPACING + (ORDER_SPACING / 2);
+    }
+
     @Override
     @Transactional
     @Auditable(targetType = AuditTargetType.DOCUMENT, action = AuditAction.CREATE, targetIdExpression = "#result.id")
@@ -105,14 +173,7 @@ public class DocumentServiceImpl implements DocumentService {
         if (dto.getOrderNum() != null) {
             doc.setOrderNum(dto.getOrderNum());
         } else {
-            // Find min orderNum among siblings to place new item at the top
-            Integer minOrderNum;
-            if (dto.getParentId() != null) {
-                minOrderNum = documentRepository.findMinOrderNumByKbIdAndParentId(kbId, dto.getParentId());
-            } else {
-                minOrderNum = documentRepository.findMinOrderNumByKbIdAndParentIsNull(kbId);
-            }
-            doc.setOrderNum(minOrderNum == null ? 10000 : minOrderNum - 10000);
+            doc.setOrderNum(computeDefaultInsertOrderNum(kbId, dto.getParentId()));
         }
         doc.setStatus(DocStatus.DRAFT);
         doc.setIsOpen(true);

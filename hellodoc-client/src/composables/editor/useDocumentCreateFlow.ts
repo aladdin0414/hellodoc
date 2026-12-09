@@ -2,6 +2,7 @@ import { computed, ref, type Ref } from 'vue'
 import { createDocument } from '../../api/document'
 import { message } from '../../utils/message'
 import { i18n } from '../../i18n'
+import { estimateInsertOrderNum, resolveInlineCreateInsertAfterId } from '../../utils/documentTree'
 
 export interface CreateFlowDocListItem {
     id: number
@@ -27,8 +28,6 @@ interface UseDocumentCreateFlowOptions {
     onCreated?: (docData: any) => void
 }
 
-const ORDER_SPACING = 10000
-
 export const useDocumentCreateFlow = (options: UseDocumentCreateFlowOptions) => {
     const creating = ref(false)
     const inlineCreating = ref<{ type: 'file' | 'folder'; parentId: number | null } | null>(null)
@@ -40,19 +39,12 @@ export const useDocumentCreateFlow = (options: UseDocumentCreateFlowOptions) => 
 
     const inlineCreateInsertAfterId = computed(() => {
         if (!inlineCreating.value) return null
-        const parentId = inlineCreating.value.parentId
-        if (parentId !== null) return parentId
-        return null
+        return resolveInlineCreateInsertAfterId(
+            options.documents.value,
+            options.expandedFolders.value,
+            inlineCreating.value.parentId
+        )
     })
-
-    const getNextOrderNum = (parentId: number | null) => {
-        const siblings = options.documents.value.filter(d => d.parentId === parentId)
-        if (siblings.length === 0) {
-            return ORDER_SPACING
-        }
-        const minOrderNum = Math.min(...siblings.map(d => d.orderNum || 0))
-        return minOrderNum - ORDER_SPACING
-    }
 
     const applyCreatedDocument = async (docData: any, parentId: number | null, tempKey: number) => {
         const tempIndex = options.documents.value.findIndex(d => d.__key === tempKey)
@@ -77,7 +69,7 @@ export const useDocumentCreateFlow = (options: UseDocumentCreateFlowOptions) => 
         const name = nameRaw.trim()
         if (!name) return false
 
-        const nextOrderNum = getNextOrderNum(parentId)
+        const estimatedOrderNum = estimateInsertOrderNum(options.documents.value, parentId)
         const tempKey = -Date.now()
         const tempDoc: CreateFlowDocListItem = {
             id: tempKey,
@@ -85,18 +77,18 @@ export const useDocumentCreateFlow = (options: UseDocumentCreateFlowOptions) => 
             name,
             type,
             parentId,
-            orderNum: nextOrderNum,
+            orderNum: estimatedOrderNum,
             status: type === 'file' ? 'draft' : undefined
         }
         options.documents.value.push(tempDoc)
 
         creating.value = true
         try {
+            // 不传 orderNum，交由后端在目录锁内权威计算（保证与文件夹优先规则一致且并发安全）
             const data: any = await createDocument(options.kbId.value, {
                 name,
                 type,
                 parentId,
-                orderNum: nextOrderNum,
                 content: ''
             })
             await applyCreatedDocument(data, parentId, tempKey)
