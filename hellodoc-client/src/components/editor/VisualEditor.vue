@@ -13,6 +13,8 @@ import { StarterKit } from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Subscript } from '@tiptap/extension-subscript'
 import { Superscript } from '@tiptap/extension-superscript'
+import { TextStyle } from '@tiptap/extension-text-style'
+import { Color } from '@tiptap/extension-color'
 import { TaskList } from '@tiptap/extension-task-list'
 import { TaskItem } from '@tiptap/extension-task-item'
 import { ResizableImage } from './ResizableImage'
@@ -47,6 +49,9 @@ import {
     MarkdownInlineMath,
     MarkdownBlockMath,
     MarkdownVideo,
+    CalloutBlock,
+    DetailsBlock,
+    DetailsSummary,
     TabIndentExtension,
     SmartMarkdownTable
 } from './extensions/custom-extensions'
@@ -142,6 +147,9 @@ const uploadedAssets = (files: File[], urls: string[]): JSONContent[] => urls.ma
     if (file?.type?.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?.*)?$/i.test(url)) {
         return { type: 'image', attrs: { src: url } }
     }
+    if (file?.type?.startsWith('video/') || /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url)) {
+        return { type: 'markdownVideo', attrs: { src: url, controls: true } }
+    }
     const fileName = file?.name || url.split('/').pop()?.split('?')[0] || i18n.global.t('toolbar.file')
     return {
         type: 'paragraph',
@@ -225,10 +233,15 @@ const editor = useEditor({
             },
         }),
         MarkdownVideo,
+        CalloutBlock,
+        DetailsSummary,
+        DetailsBlock,
+        TextStyle,
+        Color,
         Subscript,
         Superscript,
         MarkdownHighlight.configure({
-            multicolor: false,
+            multicolor: true,
         }),
         TaskList,
         TaskItem.configure({

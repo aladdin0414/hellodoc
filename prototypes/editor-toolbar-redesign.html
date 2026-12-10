@@ -1,0 +1,2137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelloDoc 编辑器工具栏改版原型（全下拉交互版）</title>
+  <style>
+    :root {
+      --bg-app: #f3f5f8;
+      --bg-surface: #ffffff;
+      --bg-surface-subtle: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --bg-active: #eff6ff;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --text-faint: #94a3b8;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --border: #e2e8f0;
+      --border-subtle: #f1f5f9;
+      --shadow-popover: 0 12px 32px -6px rgba(15, 23, 42, 0.16), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+      --shadow-paper: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+      --paper-bg: #ffffff;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .dark {
+      --bg-app: #0d1117;
+      --bg-surface: #161b22;
+      --bg-surface-subtle: #1c222b;
+      --bg-hover: #262e3a;
+      --bg-active: rgba(59, 130, 246, 0.18);
+      --text-primary: #e6edf3;
+      --text-secondary: #c9d1d9;
+      --text-muted: #8b949e;
+      --text-faint: #6e7681;
+      --accent: #60a5fa;
+      --accent-hover: #3b82f6;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --border: #30363d;
+      --border-subtle: #21262d;
+      --shadow-popover: 0 16px 40px -6px rgba(0, 0, 0, 0.6), 0 4px 14px -2px rgba(0, 0, 0, 0.45);
+      --shadow-paper: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.5);
+      --paper-bg: #161b22;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 原型顶部控制台 */
+    .proto-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+      border-bottom: 1px solid #1e293b;
+      position: sticky;
+      top: 0;
+      z-index: 80;
+    }
+
+    .proto-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .proto-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.38);
+    }
+
+    .proto-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #1e293b;
+      padding: 3px;
+      border-radius: 8px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .segmented button.active {
+      background: #3b82f6;
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+
+    .segmented button:not(.active):hover { color: #e2e8f0; }
+
+    /* 主容器 */
+    .stage-wrap {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 18px 16px 48px;
+    }
+
+    .editor-shell {
+      width: 100%;
+      max-width: 1280px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-paper);
+      transition: max-width 0.25s ease;
+    }
+
+    .editor-shell.w-960 { max-width: 960px; }
+    .editor-shell.w-720 { max-width: 720px; }
+
+    /* 文档标题栏 */
+    .doc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+
+    .doc-title-input {
+      font-size: 18px;
+      font-weight: 700;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      outline: none;
+      width: 60%;
+    }
+
+    .doc-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    /* 改版要点说明条 */
+    .diff-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 16px;
+      padding: 8px 18px;
+      background: var(--bg-active);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .diff-chip strong { color: var(--accent); }
+
+    /* 工具栏 */
+    .visual-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 14px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      scrollbar-width: thin;
+      position: relative;
+      z-index: 30;
+      user-select: none;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      gap: 2px;
+      padding: 0 7px;
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .toolbar-group:first-child { padding-left: 0; }
+    .toolbar-group:last-child { border-right: none; padding-right: 0; }
+    .toolbar-spacer { flex: 1; min-width: 8px; }
+
+    .tb-btn {
+      height: 30px;
+      min-width: 30px;
+      padding: 0 6px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+      white-space: nowrap;
+    }
+
+    .tb-btn:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .tb-btn.is-active,
+    .tb-btn.is-open {
+      background: var(--bg-active);
+      color: var(--accent);
+    }
+
+    .tb-btn.is-open {
+      box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.28);
+    }
+
+    .tb-btn.is-primary {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 0 9px;
+      font-weight: 600;
+    }
+
+    .tb-btn.is-primary:hover,
+    .tb-btn.is-primary.is-open {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .tb-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .tb-btn .caret,
+    .tb-split-caret svg {
+      width: 11px;
+      height: 11px;
+      opacity: 0.75;
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .tb-btn.is-open .caret,
+    .tb-split.is-open .tb-split-caret svg {
+      transform: rotate(180deg);
+      opacity: 1;
+    }
+
+    /* 组合按钮（主按钮 + 右侧独立下拉箭头） */
+    .tb-split {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 6px;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tb-split:hover { background: var(--bg-hover); }
+    .tb-split.is-open {
+      background: var(--bg-active);
+      box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.28);
+    }
+
+    .tb-split .tb-btn { border-radius: 6px 0 0 6px; }
+    .tb-split .tb-btn:hover { background: rgba(148, 163, 184, 0.16); }
+
+    .tb-split .tb-split-caret {
+      height: 30px;
+      width: 17px;
+      padding: 0;
+      border: none;
+      border-left: 1px solid transparent;
+      border-radius: 0 6px 6px 0;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .tb-split:hover .tb-split-caret {
+      border-left-color: var(--border);
+    }
+
+    .tb-split .tb-split-caret:hover,
+    .tb-split.is-open .tb-split-caret {
+      background: rgba(37, 99, 235, 0.12);
+      color: var(--accent);
+    }
+
+    .color-letter {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 3px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .color-bar {
+      position: absolute;
+      bottom: 3px;
+      left: 6px;
+      right: 6px;
+      height: 2.5px;
+      border-radius: 2px;
+    }
+
+    /* 旧版原生下拉还原 */
+    .old-select {
+      height: 28px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 6px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* ==================== 下拉浮层（丝滑过渡动画） ==================== */
+    .popover {
+      position: fixed;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-popover);
+      padding: 6px;
+      z-index: 200;
+      min-width: 190px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(-6px) scale(0.97);
+      transform-origin: top left;
+      transition: opacity 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+                  visibility 0.15s;
+      user-select: none;
+    }
+
+    .popover.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .pop-section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-faint);
+      padding: 6px 10px 4px;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pop-reset-btn {
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+
+    .pop-reset-btn:hover { background: var(--bg-active); }
+
+    .pop-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 7px 10px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .pop-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .pop-item.is-active {
+      background: var(--bg-active);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .pop-item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .pop-item-left svg {
+      width: 15px;
+      height: 15px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .pop-item:hover .pop-item-left svg,
+    .pop-item.is-active .pop-item-left svg {
+      color: var(--accent);
+    }
+
+    .pop-item-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .check-mark {
+      width: 14px;
+      height: 14px;
+      color: var(--accent);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .pop-item.is-active .check-mark {
+      opacity: 1;
+    }
+
+    .pop-kbd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-faint);
+      background: var(--bg-surface-subtle);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .pop-divider {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: 5px 4px;
+    }
+
+    /* 二级子选项组（如 Callout 类型、Mermaid 模板快捷胶囊） */
+    .pop-sub-pills {
+      display: flex;
+      gap: 4px;
+      padding: 2px 10px 6px 34px;
+      flex-wrap: wrap;
+    }
+
+    .sub-pill {
+      border: 1px solid var(--border);
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .sub-pill:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--bg-active);
+    }
+
+    /* 颜色网格 */
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 26px);
+      gap: 6px;
+      padding: 4px 8px 6px;
+    }
+
+    .color-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .color-swatch:hover { transform: scale(1.12); }
+
+    .color-swatch.is-active {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* 表格网格选择器 */
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 19px);
+      gap: 4px;
+      padding: 6px 8px;
+    }
+
+    .table-cell {
+      width: 19px;
+      height: 19px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-subtle);
+      cursor: pointer;
+      transition: all 0.08s ease;
+    }
+
+    .table-cell.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      transform: scale(1.06);
+    }
+
+    /* ==================== 画布区域 ==================== */
+    .canvas-area {
+      flex: 1;
+      background: var(--bg-surface-subtle);
+      padding: 28px 24px 64px;
+      overflow-y: auto;
+      display: flex;
+      justify-content: center;
+    }
+
+    .paper {
+      width: 100%;
+      max-width: 100%;
+      background: var(--paper-bg);
+      border-radius: 10px;
+      padding: 36px 44px;
+      min-height: 560px;
+      box-shadow: var(--shadow-paper);
+      border: 1px solid var(--border-subtle);
+      transition: max-width 0.25s ease, background-color 0.2s ease;
+      line-height: 1.75;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .paper.mode-portrait { max-width: 794px; }
+    .paper.mode-landscape { max-width: 1060px; }
+
+    .paper h1 { margin: 0 0 16px; font-size: 26px; font-weight: 800; }
+    .paper h2 { margin: 0 0 14px; font-size: 22px; font-weight: 700; }
+    .paper h3 { margin: 22px 0 10px; font-size: 17px; font-weight: 700; }
+    .paper h4 { margin: 18px 0 8px; font-size: 15.5px; font-weight: 700; }
+    .paper h5 { margin: 14px 0 6px; font-size: 14.5px; font-weight: 600; }
+    .paper h6 { margin: 12px 0 6px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); }
+    .paper p { margin: 8px 0; }
+
+    .paper blockquote {
+      margin: 12px 0;
+      padding: 6px 14px;
+      border-left: 3.5px solid var(--border);
+      color: var(--text-muted);
+      background: var(--bg-surface-subtle);
+      border-radius: 0 6px 6px 0;
+    }
+
+    .paper pre {
+      margin: 12px 0;
+      padding: 12px 14px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      overflow-x: auto;
+    }
+
+    .paper code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      background: var(--bg-hover);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .paper pre code {
+      background: transparent;
+      padding: 0;
+    }
+
+    .paper ol { padding-left: 1.6em; margin: 10px 0; }
+    .paper ol > li::marker { color: var(--text-muted); font-weight: 500; }
+    .paper ul { padding-left: 1.5em; margin: 4px 0 8px; list-style-type: disc; }
+    .paper ul ul { list-style-type: circle; }
+    .paper ul > li::marker { color: var(--text-faint); }
+
+    /* 多级有序编号格式实时预览（与 HelloDoc style.css 对齐） */
+    ol[data-list-format="decimal"] > li::marker,
+    ol[data-list-format="decimal"] ol > li::marker { content: counter(list-item) ". "; }
+    ol[data-list-format="paren"] > li::marker { content: counter(list-item) ". "; }
+    ol[data-list-format="paren"] ol > li::marker { content: counter(list-item) ") "; }
+    ol[data-list-format="circle"] > li::marker { content: counter(list-item) ". "; }
+    ol[data-list-format="circle"] ol { list-style-type: circle !important; }
+    ol[data-list-format="circle"] ol > li::marker { content: normal; }
+    ol[data-list-format="mixed"] > li::marker { content: counter(list-item) ". "; }
+    ol[data-list-format="mixed"] ol > li::marker { content: counter(list-item, lower-alpha) ". "; }
+    ol[data-list-format="mixed"] ol ol > li::marker { content: counter(list-item, lower-roman) ". "; }
+    ol[data-list-format="outline"] { counter-reset: item; list-style-type: none; }
+    ol[data-list-format="outline"] ol { counter-reset: item; list-style-type: none; }
+    ol[data-list-format="outline"] > li,
+    ol[data-list-format="outline"] ol > li { counter-increment: item; }
+    ol[data-list-format="outline"] > li::marker,
+    ol[data-list-format="outline"] ol > li::marker { content: counters(item, ".") ". "; }
+
+    /* 表格样式 */
+    .paper table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 14px;
+    }
+
+    .paper th, .paper td {
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      text-align: left;
+    }
+
+    .paper th {
+      background: var(--bg-surface-subtle);
+      font-weight: 600;
+    }
+
+    /* Task List 样式 */
+    .task-list {
+      list-style: none !important;
+      padding-left: 0 !important;
+      margin: 12px 0;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin: 6px 0;
+    }
+
+    .task-item input[type="checkbox"] {
+      margin-top: 5px;
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .task-item.checked span {
+      text-decoration: line-through;
+      color: var(--text-faint);
+    }
+
+    /* Callout 提示块 */
+    .callout {
+      margin: 14px 0;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border-left: 3.5px solid #3b82f6;
+      background: rgba(59, 130, 246, 0.08);
+      font-size: 14px;
+    }
+
+    .callout.tip { border-left-color: #10b981; background: rgba(16, 185, 129, 0.08); }
+    .callout.important { border-left-color: #8b5cf6; background: rgba(139, 92, 246, 0.09); }
+    .callout.warn { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Mermaid 预览块 */
+    .mermaid-card {
+      margin: 14px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: var(--bg-surface-subtle);
+    }
+
+    .mermaid-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-faint);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .mermaid-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .mermaid-node {
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: 1.5px solid var(--accent);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .paper hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+
+    .paper details {
+      margin: 12px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: var(--bg-surface-subtle);
+    }
+
+    .paper summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .math-block {
+      margin: 14px 0;
+      padding: 12px;
+      text-align: center;
+      font-family: "Times New Roman", Georgia, serif;
+      font-style: italic;
+      font-size: 17px;
+      background: var(--bg-surface-subtle);
+      border-radius: 8px;
+      border: 1px dashed var(--border);
+    }
+
+    .attach-card {
+      margin: 12px 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-subtle);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 300;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 250;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 460px;
+      max-width: calc(100vw - 32px);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: var(--shadow-popover);
+    }
+
+    .modal-card h4 { margin: 0 0 12px; font-size: 16px; }
+
+    .modal-input, .modal-textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface-subtle);
+      color: var(--text-primary);
+      font-size: 13px;
+      outline: none;
+      margin-bottom: 14px;
+    }
+
+    .modal-textarea {
+      height: 220px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      resize: vertical;
+    }
+
+    .modal-input:focus, .modal-textarea:focus { border-color: var(--accent); }
+
+    .modal-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-ghost {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .btn-danger-ghost {
+      border: none;
+      background: transparent;
+      color: #ef4444;
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .btn-danger-ghost:hover { background: rgba(239, 68, 68, 0.1); }
+
+    .btn-primary {
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- 原型切换控制栏 -->
+  <div class="proto-bar">
+    <div class="proto-title">
+      <span>HelloDoc 编辑器工具栏改版原型</span>
+      <span class="proto-badge">全部下拉菜单可展开联动</span>
+    </div>
+    <div class="proto-controls">
+      <div class="segmented" id="versionSwitch">
+        <button class="active" data-version="new">新版方案（推荐）</button>
+        <button data-version="old">现状对比（旧版）</button>
+      </div>
+      <div class="segmented" id="widthSwitch">
+        <button class="active" data-width="1280">宽屏 1280</button>
+        <button data-width="960">常规 960</button>
+        <button data-width="720">窄屏 720</button>
+      </div>
+      <div class="segmented" id="themeSwitch">
+        <button class="active" data-theme="light">浅色</button>
+        <button data-theme="dark">深色</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="editor-shell" id="editorShell">
+      <!-- 模拟文档头 -->
+      <div class="doc-header">
+        <input class="doc-title-input" value="Q4 研发团队能力建设与交付计划" />
+        <div class="doc-meta">
+          <span><i class="status-dot"></i>已自动保存</span>
+          <span>·</span>
+          <span id="pageModeLabel">全宽模式</span>
+        </div>
+      </div>
+
+      <!-- 改版亮点提示 -->
+      <div class="diff-banner" id="diffBanner">
+        <span class="diff-chip"><strong>试试下拉菜单：</strong></span>
+        <span class="diff-chip">① <b>正文/H1-H6</b> 切换标题</span>
+        <span class="diff-chip">② 选中文字点 <b>A▾</b> 改颜色/荧光高亮</span>
+        <span class="diff-chip">③ <b>···</b> 上下标</span>
+        <span class="diff-chip">④ <b>有序列表▾</b> 切换 6 种多级编号</span>
+        <span class="diff-chip">⑤ <b>对齐▾</b> 切换对齐</span>
+        <span class="diff-chip">⑥ <b>表格▾</b> 选行列插入</span>
+        <span class="diff-chip">⑦ <b>+ 插入▾</b> 插入分隔线/Callout/Mermaid/公式/折叠块</span>
+        <span class="diff-chip">⑧ 右侧 <b>纸张色▾ / 页面宽度▾ / 导入导出▾</b></span>
+      </div>
+
+      <!-- ==================== 新版工具栏 ==================== -->
+      <div class="visual-toolbar" id="toolbarNew" onmousedown="preserveEditorSelection(event)">
+        <!-- 组 1：历史 -->
+        <div class="toolbar-group">
+          <button class="tb-btn" title="撤销 (⌘Z)" onclick="runNativeCmd('undo', '已执行：撤销')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button class="tb-btn" title="重做 (⌘⇧Z)" onclick="runNativeCmd('redo', '已执行：重做')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </button>
+        </div>
+
+        <!-- 组 2：段落与标题（下拉 1） -->
+        <div class="toolbar-group">
+          <button class="tb-btn" id="btnHeading" title="段落与标题层级" onclick="toggleToolbarMenu('popHeading', this)">
+            <span id="headingLabel" style="min-width:28px;text-align:left;">正文</span>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- 组 3：行内格式（含颜色高亮下拉 2、更多格式下拉 3） -->
+        <div class="toolbar-group">
+          <button class="tb-btn" data-cmd="bold" title="加粗 (⌘B)" onclick="toggleInlineCmd(this, 'bold', '加粗')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+          </button>
+          <button class="tb-btn" data-cmd="italic" title="斜体 (⌘I)" onclick="toggleInlineCmd(this, 'italic', '斜体')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/></svg>
+          </button>
+          <button class="tb-btn" data-cmd="underline" title="下划线 (⌘U)" onclick="toggleInlineCmd(this, 'underline', '下划线')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/></svg>
+          </button>
+          <button class="tb-btn" data-cmd="strikeThrough" title="删除线 (⌘⇧S)" onclick="toggleInlineCmd(this, 'strikeThrough', '删除线')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/></svg>
+          </button>
+          <button class="tb-btn" title="行内代码 (⌘E)" onclick="wrapInlineCode()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </button>
+
+          <!-- 文字颜色 / 背景高亮 组合下拉 -->
+          <div class="tb-split" id="splitColor">
+            <button class="tb-btn" title="应用当前文字颜色与高亮" onclick="applyCurrentColorAndBg()">
+              <span class="color-letter" id="colorPreviewLetter" style="color:#ef4444;background:#fef08a;">A</span>
+              <span class="color-bar" id="activeColorBar" style="background:#ef4444;"></span>
+            </button>
+            <button class="tb-split-caret" title="选择文字颜色或背景高亮" onclick="toggleToolbarMenu('popColor', document.getElementById('splitColor'))">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+
+          <!-- 清除格式 -->
+          <button class="tb-btn" title="清除选中文字格式 (⌘\)" onclick="clearFormat()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+          </button>
+
+          <!-- 更多格式下拉（上标/下标） -->
+          <button class="tb-btn" id="btnMoreFormat" title="更多行内格式（上标 / 下标）" onclick="toggleToolbarMenu('popMoreFormat', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- 组 4：列表与对齐（含有序编号格式下拉 4、对齐下拉 5） -->
+        <div class="toolbar-group">
+          <button class="tb-btn" title="无序列表" onclick="runNativeCmd('insertUnorderedList', '已切换：无序列表')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
+          </button>
+
+          <!-- 有序列表 + 多级编号格式 组合下拉 -->
+          <div class="tb-split" id="splitOrderedList">
+            <button class="tb-btn" title="有序列表（Tab 缩进默认生成无序子列表）" onclick="runNativeCmd('insertOrderedList', '已切换：有序列表')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+            </button>
+            <button class="tb-split-caret" title="选择多级编号格式" onclick="toggleToolbarMenu('popListFormat', document.getElementById('splitOrderedList'))">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+
+          <!-- 任务列表 / Checkbox -->
+          <button class="tb-btn" title="任务列表 / Checkbox (- [ ])" onclick="insertTaskItem()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="6" rx="1.5"/><path d="m4.5 7 1.2 1.2L8 5.8"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><line x1="13" x2="21" y1="7" y2="7"/><line x1="13" x2="21" y1="17" y2="17"/></svg>
+          </button>
+
+          <!-- 对齐下拉（3合1） -->
+          <button class="tb-btn" id="btnAlign" title="段落对齐方式" onclick="toggleToolbarMenu('popAlign', this)">
+            <span id="alignIconHolder" style="display:inline-flex;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="19" y2="18"/></svg>
+            </span>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- 组 5：高频块与插入（含表格下拉 6、+ 插入下拉 7） -->
+        <div class="toolbar-group">
+          <button class="tb-btn" title="引用块" onclick="insertBlockquote()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6H3"/><path d="M21 12H8"/><path d="M21 18H8"/><path d="M3 12v6"/></svg>
+          </button>
+          <button class="tb-btn" title="代码块" onclick="insertCodeBlock()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m10 10-2 2 2 2"/><path d="m14 14 2-2-2-2"/></svg>
+          </button>
+          <button class="tb-btn" title="插入/编辑链接 (⌘K)" onclick="openLinkModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </button>
+          <button class="tb-btn" title="插入图片" onclick="insertDemoImage()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          </button>
+          <button class="tb-btn" id="btnTable" title="插入表格（网格选择行列）" onclick="toggleToolbarMenu('popTable', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+
+          <!-- 统一 + 插入下拉菜单 -->
+          <button class="tb-btn is-primary" id="btnInsert" title="插入更多富文本块" onclick="toggleToolbarMenu('popInsert', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>插入</span>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+
+        <div class="toolbar-spacer"></div>
+
+        <!-- 组 6：查找、视图与文档操作（含纸张色下拉 8、页面宽度下拉 9、导入导出下拉 10） -->
+        <div class="toolbar-group">
+          <button class="tb-btn" title="查找与替换 (⌘F)" onclick="execToast('已切换：查找与替换面板')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          </button>
+          <button class="tb-btn" id="btnPaper" title="纸张背景色" onclick="toggleToolbarMenu('popPaper', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h2a4 4 0 0 0 4-4 6 6 0 0 0-6-6z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14" cy="7.5" r="1"/></svg>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <button class="tb-btn" id="btnPageMode" title="页面宽度与版式" onclick="toggleToolbarMenu('popPageMode', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <button class="tb-btn" title="演示模式" onclick="this.classList.toggle('is-active');execToast('已切换：演示预览模式')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/><path d="m10 8 5 2-5 2z"/></svg>
+          </button>
+          <button class="tb-btn" title="切换 Markdown 源码模式" onclick="openMarkdownPreview()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2"/><path d="M9 7l-3 5 3 5"/><path d="M15 7l3 5-3 5"/></svg>
+          </button>
+          <!-- 导入/导出合并下拉 -->
+          <button class="tb-btn" id="btnIO" title="导入 / 导出文档" onclick="toggleToolbarMenu('popIO', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== 旧版工具栏（同样实现下拉效果以便真实对比） ==================== -->
+      <div class="visual-toolbar hidden" id="toolbarOld" onmousedown="preserveEditorSelection(event)">
+        <div class="toolbar-group">
+          <button class="tb-btn" title="源码模式" onclick="openMarkdownPreview()"><code>&lt;/&gt;</code></button>
+          <button class="tb-btn" title="演示模式" onclick="execToast('演示模式')">▶</button>
+          <button class="tb-btn" title="查找替换" onclick="execToast('查找替换')">🔍</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tb-btn" title="加粗" onclick="toggleInlineCmd(this, 'bold', '加粗')"><b>B</b></button>
+          <button class="tb-btn" title="下划线" onclick="toggleInlineCmd(this, 'underline', '下划线')"><u>U</u></button>
+          <button class="tb-btn" title="单色高亮" onclick="pickBgColor('#fef08a')">🖍</button>
+          <button class="tb-btn" title="斜体" onclick="toggleInlineCmd(this, 'italic', '斜体')"><i>I</i></button>
+          <button class="tb-btn" title="删除线" onclick="toggleInlineCmd(this, 'strikeThrough', '删除线')"><s>S</s></button>
+        </div>
+        <div class="toolbar-group" id="oldHeadingButtons">
+          <button class="tb-btn" onclick="selectHeading('正文', 'P')">P</button>
+          <button class="tb-btn" onclick="selectHeading('H1', 'H1')">H1</button>
+          <button class="tb-btn" onclick="selectHeading('H2', 'H2')">H2</button>
+          <button class="tb-btn" onclick="selectHeading('H3', 'H3')">H3</button>
+          <button class="tb-btn" onclick="selectHeading('H4', 'H4')">H4</button>
+          <button class="tb-btn" onclick="selectHeading('H5', 'H5')">H5</button>
+          <button class="tb-btn" onclick="selectHeading('H6', 'H6')">H6</button>
+        </div>
+        <div class="toolbar-group hidden" id="oldHeadingDropdown">
+          <select class="old-select" onchange="selectHeading(this.value === 'P' ? '正文' : this.value, this.value)">
+            <option value="P">P</option>
+            <option value="H1">H1</option>
+            <option value="H2">H2</option>
+            <option value="H3">H3</option>
+            <option value="H4">H4</option>
+            <option value="H5">H5</option>
+            <option value="H6">H6</option>
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <button class="tb-btn" title="左对齐" onclick="setAlign('left', '左对齐')">≡</button>
+          <button class="tb-btn" title="居中" onclick="setAlign('center', '居中对齐')">≣</button>
+          <button class="tb-btn" title="右对齐" onclick="setAlign('right', '右对齐')">≡</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tb-btn" title="无序列表" onclick="runNativeCmd('insertUnorderedList', '无序列表')">•=</button>
+          <button class="tb-btn" title="有序列表" onclick="runNativeCmd('insertOrderedList', '有序列表')">1=</button>
+          <select class="old-select" title="旧版原生编号格式下拉" style="width:26px;padding:0 2px;" onchange="applyListFormat(this.value, this.options[this.selectedIndex].text);this.selectedIndex=0;">
+            <option value="" hidden selected>▾</option>
+            <option value="decimal">1. / 1.</option>
+            <option value="paren">1. / 1)</option>
+            <option value="circle">1. / ◦</option>
+            <option value="mixed">1. / a. / i.</option>
+            <option value="outline">1. / 1.1 / 1.1.1</option>
+          </select>
+          <button class="tb-btn" title="任务列表" onclick="insertTaskItem()">☑=</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tb-btn" title="引用" onclick="insertBlockquote()">❝</button>
+          <button class="tb-btn" title="行内代码" onclick="wrapInlineCode()">&lt;&gt;</button>
+          <button class="tb-btn" title="代码块" onclick="insertCodeBlock()">[&lt;&gt;]</button>
+          <button class="tb-btn" title="链接" onclick="openLinkModal()">🔗</button>
+          <button class="tb-btn" title="图片" onclick="insertDemoImage()">🖼</button>
+          <button class="tb-btn" title="插入表格" onclick="toggleToolbarMenu('popTable', this)">▦</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tb-btn" title="撤销" onclick="runNativeCmd('undo', '撤销')">↶</button>
+          <button class="tb-btn" title="重做" onclick="runNativeCmd('redo', '重做')">↷</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="tb-btn" title="纸张颜色" onclick="toggleToolbarMenu('popPaper', this)">🎨</button>
+          <button class="tb-btn" title="导入Word" onclick="simulateImportWord()">📄↑</button>
+          <button class="tb-btn" title="导出Word" onclick="execToast('导出 Word (.docx)')">📄↓</button>
+          <button class="tb-btn" title="导出MD" onclick="openMarkdownPreview()">📄↓</button>
+          <button class="tb-btn" title="切换页面宽度" onclick="cyclePageMode()">⛶</button>
+        </div>
+      </div>
+
+      <!-- 模拟文档画布 -->
+      <div class="canvas-area" id="canvasArea">
+        <div class="paper" id="editorPaper" contenteditable="true">
+          <h2>待办任务与项目排期</h2>
+          <p>你可以选中任意一段文字，点击上方工具栏的 <strong>正文▾</strong>、<strong>A▾（颜色/高亮）</strong>、<strong>···▾（上下标）</strong>、<strong>对齐▾</strong>，或者展开 <strong>有序列表▾</strong>、<strong>表格▾</strong>、<strong>+ 插入▾</strong>、<strong>导入/导出▾</strong> 体验完整的下拉联动效果。</p>
+
+          <h3>一、有序列表（可点「有序列表▾」下拉切换多级编号格式）</h3>
+          <ol id="demoOrderedList">
+            <li>业务盘点
+              <ul class="demo-sublist">
+                <li>梳理核心产线交付瓶颈与工具链现状</li>
+                <li>整理历史项目复用资产清单</li>
+              </ul>
+            </li>
+            <li>人员盘点</li>
+            <li>能力补齐：
+              <ul class="demo-sublist">
+                <li>动员学习项目经理与交付课程</li>
+                <li>盘点具备作战能力的人员清单</li>
+              </ul>
+            </li>
+          </ol>
+
+          <h3>二、Markdown Checkbox 任务列表</h3>
+          <ul class="task-list" id="demoTaskList" contenteditable="false">
+            <li class="task-item checked"><input type="checkbox" checked onchange="toggleTask(this)" /><span>有序列表按 Tab 缩进默认生成无序子列表</span></li>
+            <li class="task-item"><input type="checkbox" onchange="toggleTask(this)" /><span>体验所有工具栏下拉菜单与画布实时联动</span></li>
+            <li class="task-item"><input type="checkbox" onchange="toggleTask(this)" /><span>确认最终落地的工具栏按钮组合</span></li>
+          </ul>
+
+          <div class="callout">
+            <div class="callout-title">💡 提示块（GFM Callout 示例）</div>
+            <div>采用标准 <code>&gt; [!NOTE]</code> / <code>&gt; [!TIP]</code> / <code>&gt; [!WARNING]</code> 语法保存，兼容 GitHub 与主流 Markdown 解析器。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 1. 段落与标题下拉 ==================== -->
+  <div class="popover" id="popHeading" style="min-width: 210px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">段落与标题层级</div>
+    <button class="pop-item is-active" data-block="P" onclick="selectHeading('正文', 'P')">
+      <span class="pop-item-left">正文段落</span>
+      <span class="pop-item-right"><span class="pop-kbd">⌘⌥0</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <div class="pop-divider"></div>
+    <button class="pop-item" data-block="H1" onclick="selectHeading('H1', 'H1')">
+      <span class="pop-item-left" style="font-size:17px;font-weight:800;">H1 一级标题</span>
+      <span class="pop-item-right"><span class="pop-kbd">#</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" data-block="H2" onclick="selectHeading('H2', 'H2')">
+      <span class="pop-item-left" style="font-size:15.5px;font-weight:700;">H2 二级标题</span>
+      <span class="pop-item-right"><span class="pop-kbd">##</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" data-block="H3" onclick="selectHeading('H3', 'H3')">
+      <span class="pop-item-left" style="font-size:14.5px;font-weight:700;">H3 三级标题</span>
+      <span class="pop-item-right"><span class="pop-kbd">###</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" data-block="H4" onclick="selectHeading('H4', 'H4')">
+      <span class="pop-item-left" style="font-size:13.5px;font-weight:600;">H4 四级标题</span>
+      <span class="pop-item-right"><span class="pop-kbd">####</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" data-block="H5" onclick="selectHeading('H5', 'H5')">
+      <span class="pop-item-left" style="font-size:13px;font-weight:600;">H5 五级标题</span>
+      <span class="pop-item-right"><span class="pop-kbd">#####</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" data-block="H6" onclick="selectHeading('H6', 'H6')">
+      <span class="pop-item-left" style="font-size:12.5px;font-weight:600;color:var(--text-muted);">H6 六级标题</span>
+      <span class="pop-item-right"><span class="pop-kbd">######</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+  </div>
+
+  <!-- ==================== 2. 文字颜色与背景高亮下拉 ==================== -->
+  <div class="popover" id="popColor" style="min-width: 216px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">
+      <span>文字颜色</span>
+      <button class="pop-reset-btn" onclick="resetTextColor()">恢复默认</button>
+    </div>
+    <div class="color-grid" id="textColorGrid">
+      <div class="color-swatch" data-color="#0f172a" style="background:#0f172a" title="默认深色" onclick="pickTextColor('#0f172a', this)"></div>
+      <div class="color-swatch is-active" data-color="#ef4444" style="background:#ef4444" title="红色强调" onclick="pickTextColor('#ef4444', this)"></div>
+      <div class="color-swatch" data-color="#f59e0b" style="background:#f59e0b" title="琥珀橙" onclick="pickTextColor('#f59e0b', this)"></div>
+      <div class="color-swatch" data-color="#10b981" style="background:#10b981" title="翡翠绿" onclick="pickTextColor('#10b981', this)"></div>
+      <div class="color-swatch" data-color="#2563eb" style="background:#2563eb" title="科技蓝" onclick="pickTextColor('#2563eb', this)"></div>
+      <div class="color-swatch" data-color="#8b5cf6" style="background:#8b5cf6" title="丁香紫" onclick="pickTextColor('#8b5cf6', this)"></div>
+    </div>
+    <div class="pop-divider"></div>
+    <div class="pop-section-title">
+      <span>背景荧光高亮</span>
+      <button class="pop-reset-btn" onclick="pickBgColor('transparent')">无高亮</button>
+    </div>
+    <div class="color-grid" id="bgColorGrid">
+      <div class="color-swatch" data-bg="transparent" style="background:transparent" title="无高亮" onclick="pickBgColor('transparent', this)">✕</div>
+      <div class="color-swatch is-active" data-bg="#fef08a" style="background:#fef08a" title="荧光黄" onclick="pickBgColor('#fef08a', this)"></div>
+      <div class="color-swatch" data-bg="#bbf7d0" style="background:#bbf7d0" title="薄荷绿" onclick="pickBgColor('#bbf7d0', this)"></div>
+      <div class="color-swatch" data-bg="#bfdbfe" style="background:#bfdbfe" title="浅天蓝" onclick="pickBgColor('#bfdbfe', this)"></div>
+      <div class="color-swatch" data-bg="#fecaca" style="background:#fecaca" title="浅珊瑚红" onclick="pickBgColor('#fecaca', this)"></div>
+      <div class="color-swatch" data-bg="#e9d5ff" style="background:#e9d5ff" title="浅丁香紫" onclick="pickBgColor('#e9d5ff', this)"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. 更多格式下拉（上标/下标） ==================== -->
+  <div class="popover" id="popMoreFormat" style="min-width: 185px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">更多行内格式</div>
+    <button class="pop-item" id="itemSup" onclick="toggleSubSup('superscript', 'itemSup', '上标 (x²)')">
+      <span class="pop-item-left"><b style="width:18px;text-align:center;">x²</b> 上标</span>
+      <span class="pop-item-right"><span class="pop-kbd">⌘.</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" id="itemSub" onclick="toggleSubSup('subscript', 'itemSub', '下标 (H₂O)')">
+      <span class="pop-item-left"><b style="width:18px;text-align:center;">x₂</b> 下标</span>
+      <span class="pop-item-right"><span class="pop-kbd">⌘,</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+  </div>
+
+  <!-- ==================== 4. 列表多级编号格式下拉 ==================== -->
+  <div class="popover" id="popListFormat" style="min-width: 205px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">多级有序编号格式</div>
+    <button class="pop-item is-active" data-fmt="default-bullet" onclick="applyListFormat('default-bullet', '1. / •（默认下一级无序）', this)">
+      <span class="pop-item-left">1. / •（默认无序子级）</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <div class="pop-divider"></div>
+    <button class="pop-item" data-fmt="decimal" onclick="applyListFormat('decimal', '1. / 1.', this)">
+      <span class="pop-item-left">1. / 1.</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <button class="pop-item" data-fmt="paren" onclick="applyListFormat('paren', '1. / 1)', this)">
+      <span class="pop-item-left">1. / 1)</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <button class="pop-item" data-fmt="circle" onclick="applyListFormat('circle', '1. / ◦', this)">
+      <span class="pop-item-left">1. / ◦</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <button class="pop-item" data-fmt="mixed" onclick="applyListFormat('mixed', '1. / a. / i.', this)">
+      <span class="pop-item-left">1. / a. / i.</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <button class="pop-item" data-fmt="outline" onclick="applyListFormat('outline', '1. / 1.1 / 1.1.1', this)">
+      <span class="pop-item-left">1. / 1.1 / 1.1.1</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+  </div>
+
+  <!-- ==================== 5. 对齐方式下拉 ==================== -->
+  <div class="popover" id="popAlign" style="min-width: 175px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">段落对齐</div>
+    <button class="pop-item is-active" data-align="left" onclick="setAlign('left', '左对齐', this)">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="19" y2="18"/></svg>
+        左对齐
+      </span>
+      <span class="pop-item-right"><span class="pop-kbd">⌘⇧L</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" data-align="center" onclick="setAlign('center', '居中对齐', this)">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        居中对齐
+      </span>
+      <span class="pop-item-right"><span class="pop-kbd">⌘⇧E</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+    <button class="pop-item" data-align="right" onclick="setAlign('right', '右对齐', this)">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="5" y1="18" x2="21" y2="18"/></svg>
+        右对齐
+      </span>
+      <span class="pop-item-right"><span class="pop-kbd">⌘⇧R</span><svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg></span>
+    </button>
+  </div>
+
+  <!-- ==================== 6. 表格网格选择下拉 ==================== -->
+  <div class="popover" id="popTable" style="min-width: 204px;" onmousedown="event.preventDefault()">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-size:11px;color:var(--text-faint);font-weight:600;">
+      <span>选择表格尺寸</span>
+      <span id="tableDimLabel" style="color:var(--accent);background:var(--bg-active);padding:1px 6px;border-radius:4px;">3 × 3</span>
+    </div>
+    <div class="table-grid" id="tableGrid"></div>
+  </div>
+
+  <!-- ==================== 7. + 插入统一下拉菜单 ==================== -->
+  <div class="popover" id="popInsert" style="min-width: 268px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">常用排版结构</div>
+    <button class="pop-item" onclick="insertDivider()">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/></svg>
+        分隔线
+      </span>
+      <span class="pop-kbd">---</span>
+    </button>
+    <button class="pop-item" onclick="insertCallout('note')">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        提示块 Callout
+      </span>
+      <span class="pop-kbd">&gt; [!NOTE]</span>
+    </button>
+    <div class="pop-sub-pills">
+      <button class="sub-pill" onclick="insertCallout('note')">💡 信息</button>
+      <button class="sub-pill" onclick="insertCallout('tip')">✨ 技巧</button>
+      <button class="sub-pill" onclick="insertCallout('important')">📌 重要</button>
+      <button class="sub-pill" onclick="insertCallout('warn')">⚠️ 警告</button>
+    </div>
+    <button class="pop-item" onclick="insertDetails()">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+        折叠块（Toggle）
+      </span>
+      <span class="pop-kbd">&lt;details&gt;</span>
+    </button>
+
+    <div class="pop-divider"></div>
+    <div class="pop-section-title">图表与公式（内核已支持）</div>
+    <button class="pop-item" onclick="insertMermaid('flow')">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 6h3a2 2 0 0 1 2 2v8a2 2 0 0 0 2 2"/></svg>
+        Mermaid 图表
+      </span>
+      <span class="pop-kbd">```mermaid</span>
+    </button>
+    <div class="pop-sub-pills">
+      <button class="sub-pill" onclick="insertMermaid('flow')">流程图</button>
+      <button class="sub-pill" onclick="insertMermaid('seq')">时序图</button>
+      <button class="sub-pill" onclick="insertMermaid('state')">状态流转</button>
+    </div>
+    <button class="pop-item" onclick="insertMath('block')">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 4H6l6 8-6 8h12"/></svg>
+        数学公式（KaTeX）
+      </span>
+      <span class="pop-kbd">$$...$$</span>
+    </button>
+    <div class="pop-sub-pills">
+      <button class="sub-pill" onclick="insertMath('inline')">行内公式 $x^2$</button>
+      <button class="sub-pill" onclick="insertMath('block')">独立公式块 $$</button>
+    </div>
+
+    <div class="pop-divider"></div>
+    <div class="pop-section-title">媒体与附件</div>
+    <button class="pop-item" onclick="insertAttachment()">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        上传附件 / 视频卡片
+      </span>
+    </button>
+  </div>
+
+  <!-- ==================== 8. 纸张背景色下拉 ==================== -->
+  <div class="popover" id="popPaper" style="min-width: 206px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">纸张护眼背景色</div>
+    <div class="color-grid" id="paperColorGrid">
+      <div class="color-swatch is-active" style="background:#ffffff" title="纯白默认" onclick="setPaperColor('#ffffff', '纯白默认', this)"></div>
+      <div class="color-swatch" style="background:#fdfbf7" title="羊皮暖纸" onclick="setPaperColor('#fdfbf7', '羊皮暖纸', this)"></div>
+      <div class="color-swatch" style="background:#f3f8f4" title="豆沙护眼绿" onclick="setPaperColor('#f3f8f4', '豆沙护眼绿', this)"></div>
+      <div class="color-swatch" style="background:#f4f7fb" title="极简冷灰" onclick="setPaperColor('#f4f7fb', '极简冷灰', this)"></div>
+      <div class="color-swatch" style="background:#fef9ec" title="柔和米黄" onclick="setPaperColor('#fef9ec', '柔和米黄', this)"></div>
+      <div class="color-swatch" style="background:#1c222b" title="深邃夜读" onclick="setPaperColor('#1c222b', '深邃夜读', this)"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 9. 页面宽度版式下拉 ==================== -->
+  <div class="popover" id="popPageMode" style="min-width: 205px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">页面宽度版式</div>
+    <button class="pop-item is-active" data-pagemode="full" onclick="setPageMode(0, this)">
+      <span class="pop-item-left">全宽自适应（100%）</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <button class="pop-item" data-pagemode="portrait" onclick="setPageMode(1, this)">
+      <span class="pop-item-left">A4 竖向文档（794px）</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+    <button class="pop-item" data-pagemode="landscape" onclick="setPageMode(2, this)">
+      <span class="pop-item-left">A4 横向宽幅（1060px）</span>
+      <svg class="check-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>
+  </div>
+
+  <!-- ==================== 10. 导入 / 导出合并下拉 ==================== -->
+  <div class="popover" id="popIO" style="min-width: 210px;" onmousedown="event.preventDefault()">
+    <div class="pop-section-title">文档导入与导出</div>
+    <button class="pop-item" onclick="simulateImportWord()">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        导入 Word 文档
+      </span>
+      <span class="pop-kbd">.docx</span>
+    </button>
+    <div class="pop-divider"></div>
+    <button class="pop-item" onclick="closeAllPopovers();execToast('正在生成并下载 Word 文档 (.docx)...')">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        导出为 Word
+      </span>
+      <span class="pop-kbd">.docx</span>
+    </button>
+    <button class="pop-item" onclick="openMarkdownPreview()">
+      <span class="pop-item-left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        导出 / 预览 Markdown
+      </span>
+      <span class="pop-kbd">.md</span>
+    </button>
+  </div>
+
+  <!-- 链接编辑弹窗（带移除链接） -->
+  <div class="modal-backdrop" id="linkModal" onclick="if(event.target===this) closeLinkModal()">
+    <div class="modal-card">
+      <h4>插入 / 编辑链接</h4>
+      <input class="modal-input" id="linkUrlInput" value="https://hellodoc.dev/docs" placeholder="https://..." />
+      <div class="modal-actions">
+        <button class="btn-danger-ghost" onclick="removeLink()">移除链接</button>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-ghost" onclick="closeLinkModal()">取消</button>
+          <button class="btn-primary" onclick="applyLink()">确定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Markdown 预览弹窗 -->
+  <div class="modal-backdrop" id="mdModal" onclick="if(event.target===this) closeMdModal()">
+    <div class="modal-card" style="width:560px;">
+      <h4>当前文档 Markdown 序列化预览</h4>
+      <textarea class="modal-textarea" id="mdPreviewArea" readonly></textarea>
+      <div class="modal-actions" style="justify-content:flex-end;gap:8px;">
+        <button class="btn-ghost" onclick="closeMdModal()">关闭</button>
+        <button class="btn-primary" onclick="navigator.clipboard?.writeText(document.getElementById('mdPreviewArea').value);execToast('已复制 Markdown 到剪贴板');closeMdModal()">复制 Markdown</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const paper = document.getElementById('editorPaper')
+    const toastEl = document.getElementById('toast')
+    let toastTimer = null
+    let savedRange = null
+    let activeTriggerEl = null
+    let activePopoverEl = null
+    let currentTextColor = '#ef4444'
+    let currentBgColor = '#fef08a'
+
+    // 保留编辑器选区：防止点击工具栏按钮或下拉菜单导致画布选区丢失
+    function preserveEditorSelection(e) {
+      if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'INPUT') {
+        e.preventDefault()
+      }
+    }
+
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection()
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0)
+        if (paper.contains(range.commonAncestorContainer)) {
+          savedRange = range.cloneRange()
+          syncToolbarStateFromSelection(range)
+        }
+      }
+    })
+
+    function restoreSelection() {
+      paper.focus()
+      if (savedRange) {
+        const sel = window.getSelection()
+        sel.removeAllRanges()
+        sel.addRange(savedRange)
+      }
+    }
+
+    function insertHtmlAtCursor(html) {
+      restoreSelection()
+      if (savedRange && paper.contains(savedRange.commonAncestorContainer)) {
+        document.execCommand('insertHTML', false, html)
+      } else {
+        paper.insertAdjacentHTML('beforeend', html)
+      }
+    }
+
+    // 根据光标位置反显工具栏状态（标题层级、加粗/斜体等）
+    function syncToolbarStateFromSelection(range) {
+      let node = range.startContainer
+      if (node.nodeType === 3) node = node.parentElement
+      const block = node?.closest?.('h1,h2,h3,h4,h5,h6,p')
+      if (block && paper.contains(block)) {
+        const tag = block.tagName.toUpperCase()
+        const label = tag === 'P' ? '正文' : tag
+        document.getElementById('headingLabel').textContent = label
+        document.querySelectorAll('#popHeading .pop-item').forEach(item => {
+          item.classList.toggle('is-active', item.dataset.block === tag)
+        })
+      }
+      ;['bold', 'italic', 'underline', 'strikeThrough'].forEach(cmd => {
+        const btn = document.querySelector(`#toolbarNew [data-cmd="${cmd}"]`)
+        if (btn) {
+          try { btn.classList.toggle('is-active', document.queryCommandState(cmd)) } catch (_) {}
+        }
+      })
+    }
+
+    function execToast(msg) {
+      toastEl.textContent = msg
+      toastEl.classList.add('show')
+      clearTimeout(toastTimer)
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200)
+    }
+
+    // ==================== 下拉菜单开关与定位引擎 ====================
+    function closeAllPopovers() {
+      document.querySelectorAll('.popover.open').forEach(p => p.classList.remove('open'))
+      document.querySelectorAll('.is-open').forEach(b => b.classList.remove('is-open'))
+      activeTriggerEl = null
+      activePopoverEl = null
+    }
+
+    function positionActivePopover() {
+      if (!activePopoverEl || !activeTriggerEl) return
+      const rect = activeTriggerEl.getBoundingClientRect()
+      const popW = activePopoverEl.offsetWidth || 210
+      const popH = activePopoverEl.offsetHeight || 220
+      let left = Math.min(rect.left, window.innerWidth - popW - 12)
+      left = Math.max(8, left)
+      let top = rect.bottom + 6
+      if (top + popH > window.innerHeight - 12 && rect.top > popH + 12) {
+        top = rect.top - popH - 6
+      }
+      activePopoverEl.style.left = left + 'px'
+      activePopoverEl.style.top = top + 'px'
+    }
+
+    function toggleToolbarMenu(id, triggerEl) {
+      const pop = document.getElementById(id)
+      const wasOpen = pop.classList.contains('open')
+      closeAllPopovers()
+      if (wasOpen) return
+      activeTriggerEl = triggerEl
+      activePopoverEl = pop
+      triggerEl.classList.add('is-open')
+      pop.classList.add('open')
+      positionActivePopover()
+    }
+
+    window.addEventListener('resize', positionActivePopover)
+    window.addEventListener('scroll', positionActivePopover, true)
+
+    document.addEventListener('mousedown', (e) => {
+      if (!e.target.closest('.popover') && !e.target.closest('.tb-btn') && !e.target.closest('.tb-split')) {
+        closeAllPopovers()
+      }
+    })
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeAllPopovers()
+        closeLinkModal()
+        closeMdModal()
+      }
+    })
+
+    // ==================== 各工具栏功能与下拉联动 ====================
+    function runNativeCmd(cmd, label) {
+      restoreSelection()
+      document.execCommand(cmd, false, null)
+      execToast(label)
+    }
+
+    function toggleInlineCmd(btn, cmd, label) {
+      restoreSelection()
+      document.execCommand(cmd, false, null)
+      btn.classList.toggle('is-active')
+      execToast('切换格式：' + label)
+    }
+
+    function wrapInlineCode() {
+      restoreSelection()
+      const sel = window.getSelection()
+      const text = sel && !sel.isCollapsed ? sel.toString() : 'code'
+      document.execCommand('insertHTML', false, `<code>${text}</code>`)
+      execToast('已应用行内代码')
+    }
+
+    function clearFormat() {
+      restoreSelection()
+      document.execCommand('removeFormat', false, null)
+      document.querySelectorAll('#toolbarNew [data-cmd]').forEach(b => b.classList.remove('is-active'))
+      execToast('已清除选中文字的行内样式')
+    }
+
+    // 1. 段落与标题切换
+    function selectHeading(label, tag) {
+      restoreSelection()
+      document.execCommand('formatBlock', false, `<${tag}>`)
+      document.getElementById('headingLabel').textContent = label
+      document.querySelectorAll('#popHeading .pop-item').forEach(item => {
+        item.classList.toggle('is-active', item.dataset.block === tag)
+      })
+      closeAllPopovers()
+      execToast('已切换块级样式为：' + label)
+    }
+
+    // 2. 文字颜色与背景高亮
+    function updateColorButtonPreview() {
+      const letter = document.getElementById('colorPreviewLetter')
+      const bar = document.getElementById('activeColorBar')
+      letter.style.color = currentTextColor
+      letter.style.background = currentBgColor === 'transparent' ? 'transparent' : currentBgColor
+      bar.style.background = currentTextColor
+    }
+
+    function pickTextColor(color, swatchEl) {
+      currentTextColor = color
+      updateColorButtonPreview()
+      if (swatchEl) {
+        document.querySelectorAll('#textColorGrid .color-swatch').forEach(s => s.classList.remove('is-active'))
+        swatchEl.classList.add('is-active')
+      }
+      restoreSelection()
+      document.execCommand('foreColor', false, color)
+      closeAllPopovers()
+      execToast('已应用文字颜色')
+    }
+
+    function resetTextColor() {
+      const isDark = document.documentElement.classList.contains('dark')
+      pickTextColor(isDark ? '#e6edf3' : '#0f172a')
+    }
+
+    function pickBgColor(color, swatchEl) {
+      currentBgColor = color
+      updateColorButtonPreview()
+      if (swatchEl) {
+        document.querySelectorAll('#bgColorGrid .color-swatch').forEach(s => s.classList.remove('is-active'))
+        swatchEl.classList.add('is-active')
+      }
+      restoreSelection()
+      document.execCommand('hiliteColor', false, color)
+      closeAllPopovers()
+      execToast(color === 'transparent' ? '已移除背景高亮' : '已应用荧光背景高亮')
+    }
+
+    function applyCurrentColorAndBg() {
+      restoreSelection()
+      document.execCommand('foreColor', false, currentTextColor)
+      if (currentBgColor !== 'transparent') {
+        document.execCommand('hiliteColor', false, currentBgColor)
+      }
+      execToast('已应用当前文字颜色与高亮')
+    }
+
+    // 3. 更多格式（上标 / 下标）
+    function toggleSubSup(cmd, itemId, label) {
+      restoreSelection()
+      document.execCommand(cmd, false, null)
+      const item = document.getElementById(itemId)
+      item.classList.toggle('is-active')
+      closeAllPopovers()
+      execToast('已切换：' + label)
+    }
+
+    // 4. 多级有序列表编号格式（真实切换画布中的 <ol> 及其子列表形态）
+    function applyListFormat(format, label, itemEl) {
+      const ol = paper.querySelector('ol')
+      if (ol) {
+        if (format === 'default-bullet') {
+          ol.removeAttribute('data-list-format')
+          // 将子级 <ol> 转回默认无序 <ul>
+          ol.querySelectorAll('ol').forEach(subOl => {
+            const ul = document.createElement('ul')
+            ul.className = 'demo-sublist'
+            ul.innerHTML = subOl.innerHTML
+            subOl.replaceWith(ul)
+          })
+        } else {
+          ol.setAttribute('data-list-format', format)
+          // 多级有序模板下，将子级 <ul> 转为 <ol> 以展示 1) / a. / 1.1 等多级序号
+          ol.querySelectorAll('ul.demo-sublist').forEach(subUl => {
+            const subOl = document.createElement('ol')
+            subOl.innerHTML = subUl.innerHTML
+            subUl.replaceWith(subOl)
+          })
+        }
+      }
+      if (itemEl) {
+        document.querySelectorAll('#popListFormat .pop-item').forEach(i => i.classList.remove('is-active'))
+        itemEl.classList.add('is-active')
+      }
+      closeAllPopovers()
+      execToast('多级列表编号已切换为：' + label)
+    }
+
+    // 5. 对齐方式下拉
+    const alignIcons = {
+      left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="19" y2="18"/></svg>',
+      center: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>',
+      right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="5" y1="18" x2="21" y2="18"/></svg>',
+    }
+
+    function setAlign(dir, label, itemEl) {
+      restoreSelection()
+      const cmdMap = { left: 'justifyLeft', center: 'justifyCenter', right: 'justifyRight' }
+      document.execCommand(cmdMap[dir], false, null)
+      document.getElementById('alignIconHolder').innerHTML = alignIcons[dir]
+      if (itemEl) {
+        document.querySelectorAll('#popAlign .pop-item').forEach(i => i.classList.remove('is-active'))
+        itemEl.classList.add('is-active')
+      }
+      closeAllPopovers()
+      execToast('段落对齐：' + label)
+    }
+
+    // 6. 表格 8x8 网格选择与真实插入表格
+    const tableGrid = document.getElementById('tableGrid')
+    const tableDimLabel = document.getElementById('tableDimLabel')
+    let tRows = 3, tCols = 3
+    for (let r = 1; r <= 8; r++) {
+      for (let c = 1; c <= 8; c++) {
+        const cell = document.createElement('div')
+        cell.className = 'table-cell' + (r <= 3 && c <= 3 ? ' active' : '')
+        cell.dataset.r = r
+        cell.dataset.c = c
+        cell.addEventListener('mouseenter', () => {
+          tRows = r; tCols = c
+          tableDimLabel.textContent = `${r} × ${c}`
+          tableGrid.querySelectorAll('.table-cell').forEach(el => {
+            el.classList.toggle('active', Number(el.dataset.r) <= r && Number(el.dataset.c) <= c)
+          })
+        })
+        cell.addEventListener('click', () => {
+          closeAllPopovers()
+          let html = '<table><thead><tr>'
+          for (let hc = 1; hc <= tCols; hc++) html += `<th>列标题 ${hc}</th>`
+          html += '</tr></thead><tbody>'
+          for (let br = 1; br < Math.max(2, tRows); br++) {
+            html += '<tr>'
+            for (let bc = 1; bc <= tCols; bc++) html += `<td>内容 ${br}-${bc}</td>`
+            html += '</tr>'
+          }
+          html += '</tbody></table><p></p>'
+          insertHtmlAtCursor(html)
+          execToast(`已插入 ${tRows} × ${tCols} 表格`)
+        })
+        tableGrid.appendChild(cell)
+      }
+    }
+
+    // 7. 高频块与 + 插入菜单真实动作
+    function toggleTask(cb) {
+      cb.closest('.task-item').classList.toggle('checked', cb.checked)
+    }
+
+    function insertTaskItem() {
+      const list = document.getElementById('demoTaskList')
+      const li = document.createElement('li')
+      li.className = 'task-item'
+      li.innerHTML = `<input type="checkbox" onchange="toggleTask(this)" /><span contenteditable="true">新添加的待办事项（可编辑与勾选）</span>`
+      list.appendChild(li)
+      li.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      execToast('已插入 Checkbox 任务项 (- [ ])')
+    }
+
+    function insertBlockquote() {
+      insertHtmlAtCursor('<blockquote>这是一段引用内容，可直接编辑文字。</blockquote><p></p>')
+      execToast('已插入引用块')
+    }
+
+    function insertCodeBlock() {
+      insertHtmlAtCursor('<pre><code>function greet(name: string) {\n  return `Hello, ${name}!`;\n}</code></pre><p></p>')
+      execToast('已插入代码块')
+    }
+
+    function insertDemoImage() {
+      insertHtmlAtCursor('<p><img src="data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'420\' height=\'140\'><rect width=\'100%\' height=\'100%\' rx=\'10\' fill=\'%23eff6ff\' stroke=\'%2393c5fd\'/><text x=\'50%\' y=\'52%\' dominant-baseline=\'middle\' text-anchor=\'middle\' fill=\'%232563eb\' font-family=\'sans-serif\' font-size=\'14\'>示例架构插图 (支持拖拽缩放大小)</text></svg>" style="max-width:100%;border-radius:8px;" /></p>')
+      execToast('已插入示例图片')
+    }
+
+    function insertDivider() {
+      closeAllPopovers()
+      insertHtmlAtCursor('<hr /><p></p>')
+      execToast('已插入分隔线 (---)')
+    }
+
+    const calloutPresets = {
+      note: { cls: '', title: '💡 信息说明 ([!NOTE])', body: '用于补充背景信息、文档阅读指引或常规备注。' },
+      tip: { cls: 'tip', title: '✨ 最佳实践 ([!TIP])', body: '用于分享效率技巧、性能优化建议或推荐做法。' },
+      important: { cls: 'important', title: '📌 关键要求 ([!IMPORTANT])', body: '用于标注上线前必须核对的核心配置或强约束。' },
+      warn: { cls: 'warn', title: '⚠️ 风险警告 ([!WARNING])', body: '用于提示破坏性变更、兼容性风险或潜在问题。' },
+    }
+
+    function insertCallout(type) {
+      closeAllPopovers()
+      const cfg = calloutPresets[type] || calloutPresets.note
+      insertHtmlAtCursor(`
+        <div class="callout ${cfg.cls}">
+          <div class="callout-title">${cfg.title}</div>
+          <div>${cfg.body}</div>
+        </div><p></p>
+      `)
+      execToast('已插入 ' + cfg.title)
+    }
+
+    function insertDetails() {
+      closeAllPopovers()
+      paper.insertAdjacentHTML('beforeend', `
+        <details open>
+          <summary>点击展开/收起：接口响应报文详情</summary>
+          <p style="margin-top:8px;font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">{ "code": 200, "message": "success", "latencyMs": 18 }</p>
+        </details>
+      `)
+      execToast('已插入折叠块 (<details>)')
+    }
+
+    const mermaidPresets = {
+      flow: {
+        title: 'Mermaid · Flowchart 流程图',
+        nodes: ['需求评审', '→', '原型确认', '→', '编码实现', '→', '回归上线'],
+      },
+      seq: {
+        title: 'Mermaid · Sequence 时序图',
+        nodes: ['Client', '⟶ POST /api/docs ⟶', 'HelloDoc Server', '⟶ 保存版本 ⟶', 'PostgreSQL'],
+      },
+      state: {
+        title: 'Mermaid · State 状态流转',
+        nodes: ['草稿 Draft', '→', '评审中 In Review', '→', '已发布 Published'],
+      },
+    }
+
+    function insertMermaid(kind) {
+      closeAllPopovers()
+      const tpl = mermaidPresets[kind] || mermaidPresets.flow
+      const inner = tpl.nodes.map(n => n.includes('→') || n.includes('⟶') ? `<span>${n}</span>` : `<span class="mermaid-node">${n}</span>`).join('')
+      paper.insertAdjacentHTML('beforeend', `
+        <div class="mermaid-card" contenteditable="false">
+          <div class="mermaid-card-head"><span>${tpl.title}</span><span>已内置实时渲染</span></div>
+          <div class="mermaid-flow">${inner}</div>
+        </div>
+      `)
+      execToast('已插入 ' + tpl.title)
+    }
+
+    function insertMath(mode) {
+      closeAllPopovers()
+      if (mode === 'inline') {
+        insertHtmlAtCursor(' <span style="font-family:Georgia,serif;font-style:italic;background:var(--bg-hover);padding:1px 6px;border-radius:4px;">f(x) = αx² + βx + γ</span> ')
+        execToast('已插入行内 KaTeX 公式')
+      } else {
+        paper.insertAdjacentHTML('beforeend', `
+          <div class="math-block" contenteditable="false">ℒ(θ) = - ∑<sub>i=1</sub><sup>N</sup> [ y<sub>i</sub> log(p<sub>i</sub>) + (1 - y<sub>i</sub>) log(1 - p<sub>i</sub>) ]</div>
+        `)
+        execToast('已插入块级 KaTeX 数学公式')
+      }
+    }
+
+    function insertAttachment() {
+      closeAllPopovers()
+      paper.insertAdjacentHTML('beforeend', `
+        <div>
+          <div class="attach-card" contenteditable="false">
+            <span>📎</span>
+            <div>
+              <div style="font-weight:600;">HelloDoc-架构评审方案-v2.pdf</div>
+              <div style="font-size:11px;color:var(--text-faint);">2.4 MB · 点击预览或下载</div>
+            </div>
+          </div>
+        </div>
+      `)
+      execToast('已插入附件卡片')
+    }
+
+    // 8. 纸张背景色下拉
+    function setPaperColor(color, label, swatchEl) {
+      paper.style.backgroundColor = color
+      if (color === '#1c222b') {
+        paper.style.color = '#e6edf3'
+      } else {
+        paper.style.color = ''
+      }
+      if (swatchEl) {
+        document.querySelectorAll('#paperColorGrid .color-swatch').forEach(s => s.classList.remove('is-active'))
+        swatchEl.classList.add('is-active')
+      }
+      closeAllPopovers()
+      execToast('纸张背景色：' + label)
+    }
+
+    // 9. 页面宽度版式下拉
+    const pageModes = [
+      { key: 'full', cls: '', label: '全宽模式' },
+      { key: 'portrait', cls: 'mode-portrait', label: 'A4 竖向 (794px)' },
+      { key: 'landscape', cls: 'mode-landscape', label: 'A4 横向 (1060px)' },
+    ]
+    let pageModeIdx = 0
+
+    function setPageMode(idx, itemEl) {
+      pageModeIdx = idx
+      paper.classList.remove('mode-portrait', 'mode-landscape')
+      if (pageModes[idx].cls) paper.classList.add(pageModes[idx].cls)
+      document.getElementById('pageModeLabel').textContent = pageModes[idx].label
+      document.querySelectorAll('#popPageMode .pop-item').forEach((el, i) => {
+        el.classList.toggle('is-active', i === idx)
+      })
+      closeAllPopovers()
+      execToast('页面版式已切换为：' + pageModes[idx].label)
+    }
+
+    function cyclePageMode() {
+      setPageMode((pageModeIdx + 1) % pageModes.length)
+    }
+
+    // 10. 导入 / 导出与链接弹窗
+    function simulateImportWord() {
+      closeAllPopovers()
+      paper.insertAdjacentHTML('beforeend', `
+        <hr />
+        <h3>📄 从 Word (.docx) 导入的章节示例</h3>
+        <p>已自动解析标题层级、加粗样式与内嵌表格，保留原文档结构。</p>
+      `)
+      execToast('已完成模拟导入 Word (.docx)')
+    }
+
+    function openLinkModal() {
+      closeAllPopovers()
+      document.getElementById('linkModal').classList.add('open')
+    }
+    function closeLinkModal() {
+      document.getElementById('linkModal').classList.remove('open')
+    }
+    function applyLink() {
+      const url = document.getElementById('linkUrlInput').value.trim()
+      closeLinkModal()
+      if (!url) return
+      restoreSelection()
+      const sel = window.getSelection()
+      if (sel && !sel.isCollapsed) {
+        document.execCommand('createLink', false, url)
+      } else {
+        insertHtmlAtCursor(`<a href="${url}" target="_blank" style="color:var(--accent);">${url}</a>`)
+      }
+      execToast('已插入链接：' + url)
+    }
+    function removeLink() {
+      closeLinkModal()
+      restoreSelection()
+      document.execCommand('unlink', false, null)
+      execToast('已移除链接')
+    }
+
+    function openMarkdownPreview() {
+      closeAllPopovers()
+      const md = [
+        '# ' + document.querySelector('.doc-title-input').value,
+        '',
+        '## 待办任务与项目排期',
+        '',
+        '### 一、有序列表（默认下一级无序）',
+        '1. 业务盘点',
+        '   - 梳理核心产线交付瓶颈与工具链现状',
+        '   - 整理历史项目复用资产清单',
+        '2. 人员盘点',
+        '3. 能力补齐：',
+        '   - 动员学习项目经理与交付课程',
+        '   - 盘点具备作战能力的人员清单',
+        '',
+        '### 二、Markdown Checkbox 任务列表',
+        ...Array.from(document.querySelectorAll('#demoTaskList .task-item')).map(li => {
+          const checked = li.querySelector('input')?.checked ? 'x' : ' '
+          return `- [${checked}] ${li.querySelector('span')?.textContent || ''}`
+        }),
+        '',
+        '> [!NOTE]',
+        '> 采用标准 GFM Callout 语法保存，兼容主流 Markdown 解析器。',
+      ].join('\n')
+      document.getElementById('mdPreviewArea').value = md
+      document.getElementById('mdModal').classList.add('open')
+    }
+    function closeMdModal() {
+      document.getElementById('mdModal').classList.remove('open')
+    }
+
+    // ==================== 原型顶部控制栏切换 ====================
+    document.getElementById('versionSwitch').addEventListener('click', (e) => {
+      const btn = e.target.closest('button')
+      if (!btn) return
+      document.querySelectorAll('#versionSwitch button').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      const isNew = btn.dataset.version === 'new'
+      document.getElementById('toolbarNew').classList.toggle('hidden', !isNew)
+      document.getElementById('toolbarOld').classList.toggle('hidden', isNew)
+      document.getElementById('diffBanner').classList.toggle('hidden', !isNew)
+      closeAllPopovers()
+    })
+
+    document.getElementById('widthSwitch').addEventListener('click', (e) => {
+      const btn = e.target.closest('button')
+      if (!btn) return
+      document.querySelectorAll('#widthSwitch button').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      const shell = document.getElementById('editorShell')
+      const w = btn.dataset.width
+      shell.classList.remove('w-960', 'w-720')
+      if (w === '960') shell.classList.add('w-960')
+      if (w === '720') shell.classList.add('w-720')
+      // 旧版工具栏在窄屏时也会把 P/H1-H6 折叠为下拉
+      document.getElementById('oldHeadingButtons').classList.toggle('hidden', w === '720')
+      document.getElementById('oldHeadingDropdown').classList.toggle('hidden', w !== '720')
+      closeAllPopovers()
+    })
+
+    document.getElementById('themeSwitch').addEventListener('click', (e) => {
+      const btn = e.target.closest('button')
+      if (!btn) return
+      document.querySelectorAll('#themeSwitch button').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      const dark = btn.dataset.theme === 'dark'
+      document.documentElement.classList.toggle('dark', dark)
+      paper.style.backgroundColor = ''
+      paper.style.color = ''
+      closeAllPopovers()
+    })
+  </script>
+</body>
+</html>

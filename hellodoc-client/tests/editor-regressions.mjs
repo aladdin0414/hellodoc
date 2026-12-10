@@ -101,6 +101,30 @@ test('Tab nests a list item and Shift+Tab lifts it', async () => {
         assert.equal(context.editor.state.doc.firstChild.childCount, 2)
     } finally { context.close() }
 })
+test('Tab inside default ordered list nests as bullet list and supports single undo', async () => {
+    const context = await mount('1. first\n2. second')
+    try {
+        context.editor.commands.setTextSelection(13)
+        key(context.editor)
+        const firstItem = context.editor.state.doc.firstChild.firstChild
+        assert.equal(context.editor.state.doc.firstChild.childCount, 1)
+        assert.equal(firstItem.lastChild.type.name, 'bulletList')
+        context.editor.commands.undo()
+        assert.equal(context.editor.state.doc.firstChild.childCount, 2)
+        assert.equal(context.editor.state.doc.firstChild.type.name, 'orderedList')
+    } finally { context.close() }
+})
+test('Tab inside formatted ordered list keeps nested ordered list', async () => {
+    const context = await mount('1. first\n2. second')
+    try {
+        context.editor.commands.setTextSelection(3)
+        context.editor.commands.updateAttributes('orderedList', { listFormat: 'mixed' })
+        context.editor.commands.setTextSelection(13)
+        key(context.editor)
+        const firstItem = context.editor.state.doc.firstChild.firstChild
+        assert.equal(firstItem.lastChild.type.name, 'orderedList')
+    } finally { context.close() }
+})
 test('upload inserts at the original mapped position without replacing a later selection', async () => {
     let complete
     const context = await mount('abcdef', { onUploadImg: (_files, callback) => { complete = callback } })
@@ -615,5 +639,64 @@ test('undoing table colwidth clears stale col inline width style', async () => {
         const restoredTable = editor.state.doc.nodeAt(tablePos)
         assert.equal(restoredTable.firstChild.firstChild.attrs.colwidth, null)
         assert.equal(colEl.style.width, '')
+    } finally { context.close() }
+})
+
+test('text color and multicolor highlight survive Markdown serialization and reload', async () => {
+    const context = await mount('hello world')
+    try {
+        const { editor } = context
+        editor.commands.setTextSelection({ from: 1, to: 6 })
+        editor.commands.setColor('#ef4444')
+        editor.commands.setHighlight({ color: '#bbf7d0' })
+        const saved = editor.storage.markdown.getMarkdown()
+        assert.match(saved, /#ef4444|rgb\(239,\s*68,\s*68\)/i, saved)
+        assert.ok(saved.includes('#bbf7d0'), saved)
+        editor.commands.setContent(saved)
+        editor.commands.setTextSelection(3)
+        assert.match(editor.getAttributes('textStyle').color || '', /#ef4444|rgb\(239,\s*68,\s*68\)/i)
+        assert.equal(editor.getAttributes('highlight').color, '#bbf7d0')
+    } finally { context.close() }
+})
+
+test('GFM callout block serializes cleanly and reloads as calloutBlock', async () => {
+    const context = await mount('')
+    try {
+        const { editor } = context
+        editor.commands.insertContent({
+            type: 'calloutBlock',
+            attrs: { calloutType: 'tip' },
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Keep it concise' }] }],
+        })
+        const saved = editor.storage.markdown.getMarkdown()
+        assert.ok(saved.includes('> [!TIP]'), saved)
+        assert.ok(saved.includes('Keep it concise'), saved)
+        editor.commands.setContent(saved)
+        assert.equal(editor.state.doc.firstChild.type.name, 'calloutBlock')
+        assert.equal(editor.state.doc.firstChild.attrs.calloutType, 'tip')
+        assert.equal(editor.state.doc.textContent, 'Keep it concise')
+    } finally { context.close() }
+})
+
+test('details toggle block survives Markdown serialization and reload', async () => {
+    const context = await mount('')
+    try {
+        const { editor } = context
+        editor.commands.insertContent({
+            type: 'detailsBlock',
+            attrs: { open: true },
+            content: [
+                { type: 'detailsSummary', content: [{ type: 'text', text: 'More info' }] },
+                { type: 'paragraph', content: [{ type: 'text', text: 'Hidden details body' }] },
+            ],
+        })
+        const saved = editor.storage.markdown.getMarkdown()
+        assert.ok(saved.includes('<details open>'), saved)
+        assert.ok(saved.includes('<summary'), saved)
+        editor.commands.setContent(saved)
+        assert.equal(editor.state.doc.firstChild.type.name, 'detailsBlock')
+        assert.equal(editor.state.doc.firstChild.firstChild.type.name, 'detailsSummary')
+        assert.equal(editor.state.doc.firstChild.firstChild.textContent, 'More info')
+        assert.equal(editor.state.doc.firstChild.lastChild.textContent, 'Hidden details body')
     } finally { context.close() }
 })

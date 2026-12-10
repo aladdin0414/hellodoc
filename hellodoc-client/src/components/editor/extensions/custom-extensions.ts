@@ -1,5 +1,7 @@
 import { Extension, Node, getHTMLFromFragment, mergeAttributes } from '@tiptap/core'
 import { Fragment } from '@tiptap/pm/model'
+import { sinkListItem } from '@tiptap/pm/schema-list'
+import { TextSelection } from '@tiptap/pm/state'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { EditorView } from '@tiptap/pm/view'
@@ -165,12 +167,240 @@ export const MarkdownHighlight = Highlight.extend({
     addStorage() {
         return {
             markdown: {
-                serialize: { open: '==', close: '==', expelEnclosingWhitespace: true },
+                serialize: {
+                    open(_state: any, mark: any) {
+                        const color = mark?.attrs?.color
+                        if (color) {
+                            const safeColor = escapeHtmlAttribute(String(color))
+                            return `<mark data-color="${safeColor}" style="background-color: ${safeColor}; color: inherit">`
+                        }
+                        return '=='
+                    },
+                    close(_state: any, mark: any) {
+                        return mark?.attrs?.color ? '</mark>' : '=='
+                    },
+                    expelEnclosingWhitespace: true,
+                },
                 parse: {
                     setup(markdownit: any) {
                         markdownit.use(markdownItMark)
                     },
                 },
+            },
+        }
+    },
+})
+
+const CALLOUT_MARKDOWN_SETUP_KEY = '__hellodoc_callout_markdown_setup__'
+export type CalloutType = 'note' | 'tip' | 'important' | 'warning'
+
+const normalizeCalloutType = (raw: string | null | undefined): CalloutType => {
+    const lower = String(raw || '').trim().toLowerCase()
+    if (lower === 'tip') return 'tip'
+    if (lower === 'important') return 'important'
+    if (lower === 'warning' || lower === 'warn' || lower === 'caution') return 'warning'
+    return 'note'
+}
+
+// 解析标准 GFM Alert 语法 (> [!NOTE] / [!TIP] / [!IMPORTANT] / [!WARNING]) 为 CalloutBlock
+const setupCalloutMarkdownParser = (markdownit: any) => {
+    if (markdownit[CALLOUT_MARKDOWN_SETUP_KEY]) return
+
+    markdownit.core.ruler.after('block', 'hellodoc_callout', (state: any) => {
+        const tokens = state.tokens
+        for (let i = 0; i < tokens.length; i++) {
+            if (tokens[i].type !== 'blockquote_open') continue
+            const openIdx = i
+            const targetLevel = tokens[i].level
+            let closeIdx = -1
+            for (let j = openIdx + 1; j < tokens.length; j++) {
+                if (tokens[j].type === 'blockquote_close' && tokens[j].level === targetLevel) {
+                    closeIdx = j
+                    break
+                }
+            }
+            if (closeIdx === -1 || openIdx + 3 >= closeIdx) continue
+
+            const firstOpen = tokens[openIdx + 1]
+            const firstInline = tokens[openIdx + 2]
+            const firstClose = tokens[openIdx + 3]
+            if (
+                firstOpen?.type !== 'paragraph_open' ||
+                firstInline?.type !== 'inline' ||
+                firstClose?.type !== 'paragraph_close'
+            ) {
+                continue
+            }
+
+            const match = String(firstInline.content || '').match(
+                /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]*\r?\n([\s\S]*)|[ \t]*)$/i
+            )
+            if (!match) continue
+
+            const calloutType = normalizeCalloutType(match[1])
+            const remainingText = (match[2] ?? '').trimStart()
+
+            tokens[openIdx].type = 'callout_open'
+            tokens[openIdx].tag = 'div'
+            tokens[openIdx].attrSet('data-callout', calloutType)
+            tokens[closeIdx].type = 'callout_close'
+            tokens[closeIdx].tag = 'div'
+
+            const hasMoreBlocks = closeIdx - openIdx > 4
+            if (!remainingText && hasMoreBlocks) {
+                tokens.splice(openIdx + 1, 3)
+            } else {
+                firstInline.content = remainingText
+            }
+        }
+    })
+
+    markdownit[CALLOUT_MARKDOWN_SETUP_KEY] = true
+}
+
+export const CalloutBlock = Node.create({
+    name: 'calloutBlock',
+    group: 'block',
+    content: 'block+',
+    defining: true,
+
+    addAttributes() {
+        return {
+            calloutType: {
+                default: 'note',
+                parseHTML: (element: HTMLElement) => normalizeCalloutType(element.getAttribute('data-callout')),
+                renderHTML: (attributes: Record<string, any>) => ({
+                    'data-callout': normalizeCalloutType(attributes.calloutType),
+                }),
+            },
+        }
+    },
+
+    parseHTML() {
+        return [{ tag: 'div[data-callout]' }]
+    },
+
+    renderHTML({ HTMLAttributes }) {
+        const type = normalizeCalloutType(HTMLAttributes['data-callout'] || HTMLAttributes.calloutType)
+        return [
+            'div',
+            mergeAttributes(HTMLAttributes, {
+                'data-callout': type,
+                class: `editor-callout editor-callout--${type}`,
+            }),
+            0,
+        ]
+    },
+
+    addStorage() {
+        return {
+            markdown: {
+                serialize(state: any, node: any) {
+                    const type = normalizeCalloutType(node.attrs?.calloutType).toUpperCase()
+                    state.wrapBlock('> ', null, node, () => {
+                        state.write(`[!${type}]\n`)
+                        state.renderContent(node)
+                    })
+                },
+                parse: {
+                    setup(markdownit: any) {
+                        setupCalloutMarkdownParser(markdownit)
+                    },
+                },
+            },
+        }
+    },
+})
+
+export const DetailsSummary = Node.create({
+    name: 'detailsSummary',
+    content: 'inline*',
+    defining: true,
+    selectable: false,
+
+    parseHTML() {
+        return [{ tag: 'summary' }]
+    },
+
+    renderHTML({ HTMLAttributes }) {
+        return ['summary', mergeAttributes(HTMLAttributes, { class: 'editor-details-summary' }), 0]
+    },
+})
+
+export const DetailsBlock = Node.create({
+    name: 'detailsBlock',
+    group: 'block',
+    content: 'detailsSummary block+',
+    defining: true,
+
+    addAttributes() {
+        return {
+            open: {
+                default: true,
+                parseHTML: (element: HTMLElement) => element.hasAttribute('open') || element.getAttribute('data-open') !== 'false',
+                renderHTML: (attributes: Record<string, any>) => (attributes.open !== false ? { open: '' } : {}),
+            },
+        }
+    },
+
+    parseHTML() {
+        return [{ tag: 'details' }]
+    },
+
+    renderHTML({ HTMLAttributes }) {
+        return ['details', mergeAttributes(HTMLAttributes, { class: 'editor-details' }), 0]
+    },
+
+    addKeyboardShortcuts() {
+        return {
+            Enter: () => {
+                const { state, view } = this.editor
+                const { $from } = state.selection
+                if ($from.parent.type.name !== 'detailsSummary') return false
+                for (let d = $from.depth; d > 0; d--) {
+                    if ($from.node(d).type.name === 'detailsBlock') {
+                        const detailsNode = $from.node(d)
+                        const detailsPos = $from.before(d)
+                        const summaryNode = detailsNode.firstChild
+                        if (!summaryNode) return false
+                        const afterSummaryPos = detailsPos + 1 + summaryNode.nodeSize
+                        const tr = state.tr
+                        if (detailsNode.childCount > 1) {
+                            tr.setSelection(TextSelection.near(tr.doc.resolve(afterSummaryPos + 1)))
+                        } else {
+                            const paragraphType = state.schema.nodes.paragraph
+                            if (!paragraphType) return false
+                            const p = paragraphType.create()
+                            tr.insert(afterSummaryPos, p)
+                            tr.setSelection(TextSelection.near(tr.doc.resolve(afterSummaryPos + 1)))
+                        }
+                        view.dispatch(tr.scrollIntoView())
+                        return true
+                    }
+                }
+                return false
+            },
+        }
+    },
+
+    addStorage() {
+        return {
+            markdown: {
+                serialize(state: any, node: any) {
+                    const openAttr = node.attrs?.open !== false ? ' open' : ''
+                    const summaryNode = node.firstChild
+                    const summaryHtml = summaryNode
+                        ? getHTMLFromFragment(Fragment.from(summaryNode), node.type.schema)
+                        : '<summary></summary>'
+                    state.write(`<details${openAttr}>\n${summaryHtml}\n\n`)
+                    for (let i = 1; i < node.childCount; i++) {
+                        state.render(node.child(i), node, i)
+                    }
+                    state.ensureNewLine()
+                    state.write('</details>')
+                    state.closeBlock(node)
+                },
+                parse: {},
             },
         }
     },
@@ -553,6 +783,55 @@ export const SmartMarkdownTable = Table.extend({
     },
 });
 
+// 有序列表（未指定多级编号格式）缩进生成下一级列表时，默认转为无序列表
+const sinkListItemWithBulletDefault = (editor: any) => {
+    return editor.commands.command(({ state, dispatch }: { state: any; dispatch: any }) => {
+        const listItemType = state.schema.nodes.listItem
+        const bulletListType = state.schema.nodes.bulletList
+        if (!listItemType) return false
+
+        const { $from } = state.selection
+        let listItemDepth = -1
+        for (let d = $from.depth; d > 0; d--) {
+            if ($from.node(d).type === listItemType) {
+                listItemDepth = d
+                break
+            }
+        }
+
+        let prevItemPos = -1
+        if (listItemDepth >= 2 && bulletListType) {
+            const parentListDepth = listItemDepth - 1
+            const parentList = $from.node(parentListDepth)
+            const itemIndex = $from.index(parentListDepth)
+            if (parentList.type.name === 'orderedList' && !parentList.attrs.listFormat && itemIndex > 0) {
+                const prevItem = parentList.child(itemIndex - 1)
+                const prevLastChild = prevItem.lastChild
+                const hasSubList =
+                    prevLastChild?.type.name === 'orderedList' || prevLastChild?.type.name === 'bulletList'
+                if (!hasSubList) {
+                    prevItemPos = $from.posAtIndex(itemIndex - 1, parentListDepth)
+                }
+            }
+        }
+
+        const sinkCommand = sinkListItem(listItemType)
+        if (prevItemPos < 0 || !dispatch) {
+            return sinkCommand(state, dispatch)
+        }
+
+        return sinkCommand(state, (tr) => {
+            const prevItem = tr.doc.nodeAt(prevItemPos)
+            const lastChild = prevItem?.lastChild
+            if (prevItem && lastChild?.type.name === 'orderedList') {
+                const subListPos = prevItemPos + prevItem.nodeSize - 1 - lastChild.nodeSize
+                tr.setNodeMarkup(subListPos, bulletListType, {})
+            }
+            dispatch(tr)
+        })
+    })
+}
+
 export const TabIndentExtension = Extension.create({
     name: 'tabIndent',
     addKeyboardShortcuts() {
@@ -560,7 +839,7 @@ export const TabIndentExtension = Extension.create({
             Tab: () => {
                 if (this.editor.isActive('table') || this.editor.isActive('codeBlock')) return false
                 if (this.editor.isActive('taskItem')) return this.editor.commands.sinkListItem('taskItem')
-                if (this.editor.isActive('listItem')) return this.editor.commands.sinkListItem('listItem')
+                if (this.editor.isActive('listItem')) return sinkListItemWithBulletDefault(this.editor)
                 // Leave selections intact and allow keyboard navigation out of the editor.
                 if (!this.editor.state.selection.empty) return false
                 return this.editor.commands.insertContent({ type: 'text', text: '    ' })

@@ -612,5 +612,105 @@
     outline-color: rgba(251, 146, 60, 0.85);
 }
 
+/* ===== GFM Callout 提示块（与工具栏改版原型样式对齐） ===== */
+:is(.ProseMirror, .md-editor-preview.github-theme) .editor-callout,
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout] {
+    margin: 14px 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border-left: 3.5px solid #3b82f6;
+    background: rgba(59, 130, 246, 0.08);
+    font-size: 0.95em;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout]::before {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 4px;
+    line-height: 1.45;
+    color: #1d4ed8;
+    content: "信息说明";
+}
+
+.dark :is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout]::before {
+    color: #93c5fd;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="tip"] {
+    border-left-color: #10b981;
+    background: rgba(16, 185, 129, 0.08);
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="tip"]::before {
+    color: #047857;
+    content: "最佳实践";
+}
+
+.dark :is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="tip"]::before {
+    color: #6ee7b7;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="important"] {
+    border-left-color: #8b5cf6;
+    background: rgba(139, 92, 246, 0.09);
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="important"]::before {
+    color: #6d28d9;
+    content: "关键要求";
+}
+
+.dark :is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="important"]::before {
+    color: #c4b5fd;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="warning"] {
+    border-left-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="warning"]::before {
+    color: #b45309;
+    content: "风险警告";
+}
+
+.dark :is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout="warning"]::before {
+    color: #fcd34d;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout] > p:first-child {
+    margin-top: 0;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) div[data-callout] > p:last-child {
+    margin-bottom: 0;
+}
+
+/* ===== 折叠块 Toggle (<details>) ===== */
+:is(.ProseMirror, .md-editor-preview.github-theme) details {
+    margin: 12px 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: #f8fafc;
+}
+
+.dark :is(.ProseMirror, .md-editor-preview.github-theme) details {
+    border-color: #30363d;
+    background: #1c222b;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) details > summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.95em;
+    outline: none;
+    user-select: text;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) details[open] > summary {
+    margin-bottom: 6px;
+}
+
 
 
