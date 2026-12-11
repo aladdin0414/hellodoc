@@ -1388,8 +1388,10 @@ defineExpose({
     }
 }
 
-/* 预览态兜底：即使 nodeview 未正确感知 readonly，也强制禁用拉伸手柄 */
-.visual-editor.is-preview-mode :deep(.resize-handle) {
+/* 预览态兜底：即使 nodeview 未正确感知 readonly，也强制禁用拉伸手柄与悬浮工具栏 */
+.visual-editor.is-preview-mode :deep(.resize-handle),
+.visual-editor.is-preview-mode :deep(.image-floating-toolbar),
+.visual-editor.is-preview-mode :deep(.resize-size-badge) {
     display: none !important;
     pointer-events: none !important;
 }

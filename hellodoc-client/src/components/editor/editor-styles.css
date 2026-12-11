@@ -24,8 +24,24 @@
     color: #cbd5e1;
 }
 
-:is(.ProseMirror, .md-editor-preview.github-theme) .resizable-image-wrapper {
+:is(.ProseMirror, .md-editor-preview.github-theme) .resizable-image-node {
     margin: 1.25em 0;
+}
+
+:is(.ProseMirror, .md-editor-preview.github-theme) .resizable-image-wrapper {
+    margin: 0;
+}
+
+.md-editor-preview.github-theme img[data-align="center"] {
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.md-editor-preview.github-theme img[data-align="right"] {
+    display: block;
+    margin-left: auto;
+    margin-right: 0;
 }
 
 :is(.ProseMirror, .md-editor-preview.github-theme) video {
