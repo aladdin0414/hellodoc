@@ -1,5 +1,17 @@
 # Changelog
 
+## [v3.9.2] - 2026-12-11
+
+### 更新说明
+
+- fix: 目录导出 ZIP 时将托管图片 HTML <img> 标签转换为标准 Markdown 图片语法
+- feat: 编辑器选中图片新增悬浮快捷工具栏，支持预设比例、自定义宽度、对齐及恢复原始尺寸
+
+### Changelog
+
+- fix: convert managed HTML <img> tags to standard Markdown image syntax when exporting folder ZIP archives
+- feat: add a floating quick toolbar for selected images in the editor with width presets, custom width input, alignment, and original-size reset
+
 ## [v3.9.1] - 2026-12-11
 
 ### 更新说明
