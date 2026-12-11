@@ -71,7 +71,15 @@ public class DocumentServiceImpl implements DocumentService {
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern MANAGED_HTML_IMAGE = Pattern.compile(
-            "(<img\\b[^>]*?\\bsrc\\s*=\\s*([\"']))(?:https?://[^\"'\\s>]+)?/api/assets/(\\d+)/(?:raw|download)(?:[?#][^\"'\\s>]*)?(\\2[^>]*>)",
+            "<img\\b([^>]*?)\\bsrc\\s*=\\s*([\"'])(?:https?://[^\"'\\s>]+)?/api/assets/(\\d+)/(?:raw|download)(?:[?#][^\"'\\s>]*)?\\2([^>]*)>",
+            Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern HTML_ALT_ATTR = Pattern.compile(
+            "\\balt\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
+            Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern HTML_TITLE_ATTR = Pattern.compile(
+            "\\btitle\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
             Pattern.CASE_INSENSITIVE);
 
     private static final String MISSING_ASSET_MARKER = "";
@@ -913,9 +921,59 @@ public class DocumentServiceImpl implements DocumentService {
         }
         String rewritten = rewriteManagedImages(content, MANAGED_MARKDOWN_IMAGE, 1, 2, 3,
                 documentDirectory, assetsRootPrefix, zos, exportedAssetFileNames);
-        rewritten = rewriteManagedImages(rewritten, MANAGED_HTML_IMAGE, 1, 3, 4,
-                documentDirectory, assetsRootPrefix, zos, exportedAssetFileNames);
+        rewritten = rewriteManagedHtmlImagesToMarkdown(rewritten, documentDirectory, assetsRootPrefix,
+                zos, exportedAssetFileNames);
         return rewritten;
+    }
+
+    private String rewriteManagedHtmlImagesToMarkdown(String content, String documentDirectory,
+            String assetsRootPrefix, java.util.zip.ZipOutputStream zos,
+            Map<Long, String> exportedAssetFileNames) throws java.io.IOException {
+        Matcher matcher = MANAGED_HTML_IMAGE.matcher(content);
+        StringBuffer rewritten = new StringBuffer();
+        while (matcher.find()) {
+            Long assetId = Long.valueOf(matcher.group(3));
+            String assetFileName = ensureAssetExported(assetId, assetsRootPrefix, zos, exportedAssetFileNames);
+            if (!StringUtils.hasText(assetFileName)) {
+                matcher.appendReplacement(rewritten, Matcher.quoteReplacement(matcher.group(0)));
+                continue;
+            }
+            String relativePath = relativeAssetPath(documentDirectory, assetsRootPrefix, assetFileName);
+            String attrs = (matcher.group(1) == null ? "" : matcher.group(1))
+                    + " "
+                    + (matcher.group(4) == null ? "" : matcher.group(4));
+            String alt = unescapeHtmlAttr(extractHtmlAttr(attrs, HTML_ALT_ATTR)).replace("]", "\\]");
+            String title = unescapeHtmlAttr(extractHtmlAttr(attrs, HTML_TITLE_ATTR)).replace("\"", "\\\"");
+            String markdownImg = StringUtils.hasText(title)
+                    ? "![" + alt + "](" + relativePath + " \"" + title + "\")"
+                    : "![" + alt + "](" + relativePath + ")";
+            matcher.appendReplacement(rewritten, Matcher.quoteReplacement(markdownImg));
+        }
+        matcher.appendTail(rewritten);
+        return rewritten.toString();
+    }
+
+    private static String extractHtmlAttr(String attrs, Pattern attrPattern) {
+        if (!StringUtils.hasText(attrs)) {
+            return "";
+        }
+        Matcher m = attrPattern.matcher(attrs);
+        if (!m.find()) {
+            return "";
+        }
+        return m.group(1) != null ? m.group(1) : (m.group(2) != null ? m.group(2) : "");
+    }
+
+    private static String unescapeHtmlAttr(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "";
+        }
+        return value
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&");
     }
 
     private String rewriteManagedImages(String content, Pattern pattern, int prefixGroup, int assetIdGroup,

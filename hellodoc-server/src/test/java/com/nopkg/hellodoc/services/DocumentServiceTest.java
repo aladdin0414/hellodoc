@@ -376,10 +376,10 @@ public class DocumentServiceTest {
         assertArrayEquals("shot-bytes".getBytes(StandardCharsets.UTF_8),
                 entries.get("产品文档/assets/43_my_shot__1_.png"));
 
-        // 根目录文档相对路径指向 assets/...
+        // 根目录文档相对路径指向 assets/...，且 HTML <img> 已转为标准 Markdown 图片语法
         assertEquals(
                 "![架构图](assets/42_arch.png \"总览\")\n"
-                        + "<img src=\"assets/43_my_shot__1_.png\" alt=\"截图\" width=\"480\" />",
+                        + "![截图](assets/43_my_shot__1_.png)",
                 new String(entries.get("产品文档/概览.md"), StandardCharsets.UTF_8));
 
         // 同名文档自动去重且缺失资源不中断导出
@@ -389,7 +389,7 @@ public class DocumentServiceTest {
         // 子目录文档相对路径指向 ../assets/...
         assertEquals(
                 "![复用架构图](../assets/42_arch.png)\n"
-                        + "<img alt='宽图' src='../assets/43_my_shot__1_.png' width='320' />",
+                        + "![宽图](../assets/43_my_shot__1_.png)",
                 new String(entries.get("产品文档/接口设计/登录接口.md"), StandardCharsets.UTF_8));
     }
 
