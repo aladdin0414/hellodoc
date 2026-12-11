@@ -64,10 +64,23 @@ public interface KbDocumentRepository extends JpaRepository<KbDocument, Long> {
     Integer findMinOrderNumByKbIdAndParentIsNull(@Param("kbId") Long kbId);
 
     @Query(nativeQuery = true, value = """
-            SELECT * FROM kb_document
-            WHERE kb_id = :kbId
-            AND (id = :rootId OR path <@ (SELECT path FROM kb_document WHERE id = :rootId))
-            AND deleted_at IS NULL
+            WITH RECURSIVE subtree(id, visited_ids) AS (
+                SELECT d.id, ARRAY[d.id]
+                FROM kb_document d
+                WHERE d.kb_id = :kbId
+                  AND d.id = :rootId
+                  AND d.deleted_at IS NULL
+                UNION ALL
+                SELECT d.id, s.visited_ids || d.id
+                FROM kb_document d
+                INNER JOIN subtree s ON d.parent_id = s.id
+                WHERE d.kb_id = :kbId
+                  AND d.deleted_at IS NULL
+                  AND NOT (d.id = ANY(s.visited_ids))
+            )
+            SELECT d.*
+            FROM kb_document d
+            INNER JOIN subtree s ON d.id = s.id
             """)
     List<KbDocument> findSubtree(@Param("kbId") Long kbId, @Param("rootId") Long rootId);
 
