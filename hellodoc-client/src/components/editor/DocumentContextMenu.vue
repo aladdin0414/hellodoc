@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Copy, FileCheck, FileX, Plus, FileText, Ban } from 'lucide-vue-next'
+import { Copy, Download, FileCheck, FileX, Plus, FileText, Ban } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { sortDocuments } from '../../utils/documentTree'
 
@@ -70,6 +70,7 @@ const siblingPosition = computed(() => {
 const emit = defineEmits<{
     startInlineCreate: [type: 'file' | 'folder', parentId?: number]
     folderToggleStatus: [doc: DocLike, status: 'published' | 'draft']
+    exportZip: [doc: DocLike]
     moveDirection: [doc: DocLike, direction: 'up' | 'down']
     copyToKb: []
     openMoveModal: [doc: DocLike]
@@ -141,6 +142,11 @@ const safeDocAction = (handler: (doc: DocLike) => void, doc: DocLike | null) => 
                 class="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 hover:text-indigo-600 flex items-center space-x-2.5 transition-colors font-medium">
                 <FileX :size="14" class="text-rose-500" />
                 <span>{{ t('editorMenu.unpublishAll') }}</span>
+            </button>
+            <button @click="safeDocAction((doc) => emit('exportZip', doc), contextTargetDoc)"
+                class="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 hover:text-indigo-600 flex items-center space-x-2.5 transition-colors font-medium">
+                <Download :size="14" class="text-indigo-500" />
+                <span>{{ t('editorMenu.exportZip') }}</span>
             </button>
             <div class="h-px bg-slate-100 dark:bg-gray-700 my-1"></div>
         </template>

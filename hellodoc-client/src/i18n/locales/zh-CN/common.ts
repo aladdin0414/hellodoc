@@ -302,6 +302,7 @@ export default {
         newSubDoc: '新建子文档',
         publishAll: '全部发布',
         unpublishAll: '取消发布',
+        exportZip: '导出 ZIP',
         moveUp: '上移',
         moveDown: '下移',
         copyToKb: '复制到其他知识库…',

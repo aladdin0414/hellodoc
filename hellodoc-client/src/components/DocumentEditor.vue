@@ -20,6 +20,7 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import AiAssistantDrawer from './ai/AiAssistantDrawer.vue'
 import type { SearchResult } from './SearchResultList.vue'
 import { message } from '../utils/message'
+import { downloadDocumentZip } from '../utils/documentExport'
 import { formatChineseMarkdown } from '../utils/markdown'
 import { expandAncestorFolders } from '../utils/documentTree'
 import { topLevelSelection, summarizeBatch } from '../utils/batchDocuments'
@@ -677,6 +678,23 @@ const handleFolderToggleStatus = async (folder: DocListItem, targetStatus: 'publ
     await handleFolderToggleStatusAction(folder, targetStatus)
 }
 
+const isExportingZip = ref(false)
+const handleExportZip = async (doc: DocListItem) => {
+    showContextMenu.value = false
+    if (isExportingZip.value) return
+    isExportingZip.value = true
+    try {
+        message.info(t('kbView.export.preparing'))
+        await downloadDocumentZip(props.kbId, doc.id, doc.name)
+        message.success(t('kbView.export.started'))
+    } catch (error) {
+        console.error(error)
+        message.error(t('kbView.export.failed'))
+    } finally {
+        isExportingZip.value = false
+    }
+}
+
 const handleToggleStatus = async (targetDoc?: DocListItem) => {
     await handleToggleStatusAction(targetDoc)
     showContextMenu.value = false
@@ -1105,7 +1123,7 @@ const handleSidebarItemClick = (doc: DocListItem & { depth?: number }, event: Mo
         @update-show-context-menu="showContextMenu = $event"
             @update-show-create-modal="showCreateModal = $event" @update-new-name="newName = $event"
             @confirm-create="handleConfirmCreate" @start-inline-create="startInlineCreate"
-            @folder-toggle-status="handleFolderToggleStatus" @move-direction="handleMove"
+            @folder-toggle-status="handleFolderToggleStatus" @export-zip="handleExportZip" @move-direction="handleMove"
             @copy-to-kb="handleCopyToKb" @open-move-modal="openMoveModal" @duplicate="handleDuplicate"
             @start-rename="startRename" @toggle-status="handleToggleStatus" @set-cover="handleSetCover"
             @set-icon-color="handleSetIconColor"

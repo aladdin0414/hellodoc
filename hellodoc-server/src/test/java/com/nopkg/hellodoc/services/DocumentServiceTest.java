@@ -278,6 +278,122 @@ public class DocumentServiceTest {
     }
 
     @Test
+    public void testExportFolderIncludesAllMarkdownAndRewritesNestedImageReferences() throws Exception {
+        Long userId = 1L;
+        Long kbId = 2L;
+        KbKnowledgeBase kb = new KbKnowledgeBase();
+        kb.setId(kbId);
+
+        KbDocument rootFolder = new KbDocument();
+        rootFolder.setId(10L);
+        rootFolder.setKb(kb);
+        rootFolder.setName("产品文档");
+        rootFolder.setType(DocType.FOLDER);
+        rootFolder.setOrderNum(10000);
+
+        KbDocument overviewDoc = new KbDocument();
+        overviewDoc.setId(11L);
+        overviewDoc.setKb(kb);
+        overviewDoc.setParent(rootFolder);
+        overviewDoc.setName("概览");
+        overviewDoc.setType(DocType.FILE);
+        overviewDoc.setOrderNum(10000);
+
+        KbDocument duplicateOverviewDoc = new KbDocument();
+        duplicateOverviewDoc.setId(12L);
+        duplicateOverviewDoc.setKb(kb);
+        duplicateOverviewDoc.setParent(rootFolder);
+        duplicateOverviewDoc.setName("概览");
+        duplicateOverviewDoc.setType(DocType.FILE);
+        duplicateOverviewDoc.setOrderNum(20000);
+
+        KbDocument subFolder = new KbDocument();
+        subFolder.setId(13L);
+        subFolder.setKb(kb);
+        subFolder.setParent(rootFolder);
+        subFolder.setName("接口设计");
+        subFolder.setType(DocType.FOLDER);
+        subFolder.setOrderNum(30000);
+
+        KbDocument apiDoc = new KbDocument();
+        apiDoc.setId(14L);
+        apiDoc.setKb(kb);
+        apiDoc.setParent(subFolder);
+        apiDoc.setName("登录接口");
+        apiDoc.setType(DocType.FILE);
+        apiDoc.setOrderNum(10000);
+
+        KbDocumentContent overviewContent = new KbDocumentContent();
+        overviewContent.setDocId(11L);
+        overviewContent.setContent(
+                "![架构图](/api/assets/42/raw \"总览\")\n"
+                        + "<img src=\"/api/assets/43/raw\" alt=\"截图\" width=\"480\" />");
+
+        KbDocumentContent duplicateContent = new KbDocumentContent();
+        duplicateContent.setDocId(12L);
+        duplicateContent.setContent("![缺失图](/api/assets/999/raw)");
+
+        KbDocumentContent apiContent = new KbDocumentContent();
+        apiContent.setDocId(14L);
+        apiContent.setContent(
+                "![复用架构图](https://docs.example.com/api/assets/42/raw?v=1)\n"
+                        + "<img alt='宽图' src='/api/assets/43/raw' width='320' />");
+
+        when(documentRepository.findSubtree(kbId, 10L))
+                .thenReturn(List.of(rootFolder, overviewDoc, duplicateOverviewDoc, subFolder, apiDoc));
+        when(contentRepository.findByDocId(11L)).thenReturn(Optional.of(overviewContent));
+        when(contentRepository.findByDocId(12L)).thenReturn(Optional.of(duplicateContent));
+        when(contentRepository.findByDocId(14L)).thenReturn(Optional.of(apiContent));
+
+        KbAsset archAsset = new KbAsset();
+        archAsset.setFileName("arch.png");
+        KbAsset shotAsset = new KbAsset();
+        shotAsset.setFileName("my shot (1).png");
+
+        when(assetService.getAssetPublic(42L)).thenReturn(archAsset);
+        when(assetService.getAssetContentPublic(42L))
+                .thenReturn(new ByteArrayInputStream("arch-bytes".getBytes(StandardCharsets.UTF_8)));
+        when(assetService.getAssetPublic(43L)).thenReturn(shotAsset);
+        when(assetService.getAssetContentPublic(43L))
+                .thenReturn(new ByteArrayInputStream("shot-bytes".getBytes(StandardCharsets.UTF_8)));
+        when(assetService.getAssetPublic(999L))
+                .thenThrow(new com.nopkg.hellodoc.exceptions.ResourceNotFoundException("Asset", 999L));
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        documentService.exportToZip(userId, kbId, 10L, output);
+
+        java.util.Map<String, byte[]> entries = new java.util.HashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(output.toByteArray()))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                entries.put(entry.getName(), zip.readAllBytes());
+            }
+        }
+
+        // 图片资源放在导出根目录内部，保证目录自包含
+        assertArrayEquals("arch-bytes".getBytes(StandardCharsets.UTF_8),
+                entries.get("产品文档/assets/42_arch.png"));
+        assertArrayEquals("shot-bytes".getBytes(StandardCharsets.UTF_8),
+                entries.get("产品文档/assets/43_my_shot__1_.png"));
+
+        // 根目录文档相对路径指向 assets/...
+        assertEquals(
+                "![架构图](assets/42_arch.png \"总览\")\n"
+                        + "<img src=\"assets/43_my_shot__1_.png\" alt=\"截图\" width=\"480\" />",
+                new String(entries.get("产品文档/概览.md"), StandardCharsets.UTF_8));
+
+        // 同名文档自动去重且缺失资源不中断导出
+        assertEquals("![缺失图](/api/assets/999/raw)",
+                new String(entries.get("产品文档/概览 (2).md"), StandardCharsets.UTF_8));
+
+        // 子目录文档相对路径指向 ../assets/...
+        assertEquals(
+                "![复用架构图](../assets/42_arch.png)\n"
+                        + "<img alt='宽图' src='../assets/43_my_shot__1_.png' width='320' />",
+                new String(entries.get("产品文档/接口设计/登录接口.md"), StandardCharsets.UTF_8));
+    }
+
+    @Test
     public void testCreatePlacesNewItemAfterLastFolderAndBeforeFirstFile() {
         Long userId = 1L;
         Long kbId = 2L;

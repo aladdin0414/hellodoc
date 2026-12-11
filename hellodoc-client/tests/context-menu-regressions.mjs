@@ -59,4 +59,17 @@ test('multi-selection offers publish and forwards the selected target', async ()
     assert.deepEqual(calls[1], [docs[0], 'draft'])
   } finally { app.unmount(); root.remove() }
 })
+test('folder context menu offers export zip and forwards the folder target', async () => {
+  const root = document.createElement('div'); document.body.append(root)
+  const folder = { id: 10, name: '产品文档', type: 'folder', parentId: null, orderNum: 0 }
+  const exported = []
+  const app = createApp({ render: () => h(Overlays, { showCreateModal: false, createType: 'file', newName: '', creating: false, showMoveModal: false, selectedTargetFolderId: null, showDeleteModal: false, deletingDoc: null, isDeleting: false, showKbCopyDialog: false, kbSearchQuery: '', selectedKbForCopy: null, copyLoading: false, showTrashModal: false, showContextMenu: true, menuPosition: { x: 10, y: 10 }, contextTargetDoc: folder, documents: [folder], availableFolders: [], filteredCopyableKbs: [], kbId: 1, setCreateInputRef() {}, onExportZip: doc => exported.push(doc) }) })
+  app.use(i18n).mount(root); await nextTick()
+  try {
+    const button = [...root.querySelectorAll('button')].find(el => el.textContent.includes(i18n.global.t('editorMenu.exportZip')))
+    assert.ok(button)
+    button.click()
+    assert.deepEqual(exported, [folder])
+  } finally { app.unmount(); root.remove() }
+})
 await rm(output, { force: true })

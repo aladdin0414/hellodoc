@@ -58,6 +58,7 @@ const emit = defineEmits<{
     confirmCreate: []
     startInlineCreate: [type: 'file' | 'folder', parentId?: number]
     folderToggleStatus: [doc: DocLike, status: 'published' | 'draft']
+    exportZip: [doc: DocLike]
     moveDirection: [doc: DocLike, direction: 'up' | 'down']
     copyToKb: []
     openMoveModal: [doc: DocLike]
@@ -91,6 +92,7 @@ const emit = defineEmits<{
         :selected-doc-ids="selectedDocIds" :documents="documents"
         @start-inline-create="(type: any, parentId?: any) => emit('startInlineCreate', type, parentId)"
         @folder-toggle-status="(doc: any, status: any) => emit('folderToggleStatus', doc, status)"
+        @export-zip="(doc: any) => emit('exportZip', doc)"
         @move-direction="(doc: any, direction: any) => emit('moveDirection', doc, direction)"
         @copy-to-kb="emit('copyToKb')"
         @open-move-modal="(doc: any) => emit('openMoveModal', doc)"

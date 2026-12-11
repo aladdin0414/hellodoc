@@ -67,7 +67,14 @@ public class DocumentServiceImpl implements DocumentService {
     private final com.nopkg.hellodoc.mcp.DirectoryRevision directoryRevision;
 
     private static final Pattern MANAGED_MARKDOWN_IMAGE = Pattern.compile(
-            "(!\\[[^\\]]*\\]\\()(/api/assets/(\\d+)/raw)(\\))");
+            "(!\\[(?:\\\\.|[^\\]\\\\])*\\]\\()\\s*(?:<)?(?:https?://[^\\s)>\"']+)?/api/assets/(\\d+)/(?:raw|download)(?:[?#][^\\s)>\"']*)?(?:>)?((?:\\s+(?:\"[^\"]*\"|'[^']*'))?\\s*\\))",
+            Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern MANAGED_HTML_IMAGE = Pattern.compile(
+            "(<img\\b[^>]*?\\bsrc\\s*=\\s*([\"']))(?:https?://[^\"'\\s>]+)?/api/assets/(\\d+)/(?:raw|download)(?:[?#][^\"'\\s>]*)?(\\2[^>]*>)",
+            Pattern.CASE_INSENSITIVE);
+
+    private static final String MISSING_ASSET_MARKER = "";
 
     private static final int ORDER_SPACING = 10000;
 
@@ -847,89 +854,169 @@ public class DocumentServiceImpl implements DocumentService {
 
         // Better: recursively build paths starting from root.
 
+        // 目录导出时将 assets 目录放在导出根目录内部，确保解压后的目录完全自包含；
+        // 单文档导出时保持 assets 目录在 ZIP 根级。
+        String rootFolderPrefix = rootDoc.getType() == DocType.FOLDER
+                ? safeEntryName(rootDoc.getName())
+                : "";
+        Set<String> usedEntryPaths = new HashSet<>();
+        if (StringUtils.hasText(rootFolderPrefix)) {
+            // 预占根目录下的 assets 路径，避免与同名子目录冲突
+            usedEntryPaths.add((rootFolderPrefix + "/assets").toLowerCase(java.util.Locale.ROOT));
+        }
+
         try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(outputStream)) {
-            buildZipEntries(docs, rootDoc, "", zos, new HashSet<>());
+            buildZipEntries(docs, rootDoc, "", rootFolderPrefix, zos, new java.util.HashMap<>(), usedEntryPaths);
         } catch (java.io.IOException e) {
             throw new BusinessException(ApiResponse.Code.SYSTEM_ERROR, "Failed to generate zip");
         }
     }
 
     private void buildZipEntries(List<KbDocument> allDocs, KbDocument current, String currentPath,
-            java.util.zip.ZipOutputStream zos, Set<Long> exportedAssetIds) throws java.io.IOException {
-        String name = current.getName();
-        // Safe filename
-        name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+            String assetsRootPrefix, java.util.zip.ZipOutputStream zos,
+            Map<Long, String> exportedAssetFileNames, Set<String> usedEntryPaths) throws java.io.IOException {
+        String baseName = safeEntryName(current.getName());
 
-        String entryPath = StringUtils.hasText(currentPath) ? currentPath + "/" + name : name;
-
-        if (current.getType() == com.nopkg.hellodoc.enums.DocType.FILE) {
-            try {
-                String content = contentRepository.findByDocId(current.getId())
-                        .map(KbDocumentContent::getContent)
-                        .orElse("");
-                content = exportManagedMarkdownImages(content, currentPath, zos, exportedAssetIds);
-                zos.putNextEntry(new java.util.zip.ZipEntry(entryPath + ".md"));
-                zos.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                zos.closeEntry();
-            } catch (java.util.zip.ZipException e) {
-                // duplicate entry, ignore or log
-                log.warn("Duplicate zip entry: {}", entryPath);
-            }
+        if (current.getType() == DocType.FILE) {
+            String entryPath = uniqueEntryPath(currentPath, baseName, ".md", usedEntryPaths);
+            String content = contentRepository.findByDocId(current.getId())
+                    .map(KbDocumentContent::getContent)
+                    .orElse("");
+            content = exportManagedMarkdownImages(content, currentPath, assetsRootPrefix, zos, exportedAssetFileNames);
+            zos.putNextEntry(new java.util.zip.ZipEntry(entryPath));
+            zos.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
         } else {
-            // Folder
-            // Zip entry for folder (optional mostly, but good for empty folders)
-            java.util.zip.ZipEntry entry = new java.util.zip.ZipEntry(entryPath + "/");
-            try {
-                zos.putNextEntry(entry);
-                zos.closeEntry();
-            } catch (java.util.zip.ZipException e) {
-                // duplicate
-            }
+            // 目录条目：保持空目录可见，且同级重名目录自动去重
+            String entryPath = uniqueEntryPath(currentPath, baseName, "", usedEntryPaths);
+            zos.putNextEntry(new java.util.zip.ZipEntry(entryPath + "/"));
+            zos.closeEntry();
 
-            // Find children
-            for (KbDocument doc : allDocs) {
-                if (doc.getParent() != null && doc.getParent().getId().equals(current.getId())) {
-                    buildZipEntries(allDocs, doc, entryPath, zos, exportedAssetIds);
-                }
+            // 按目录树顺序稳定遍历子节点
+            List<KbDocument> children = allDocs.stream()
+                    .filter(doc -> doc.getParent() != null && doc.getParent().getId().equals(current.getId()))
+                    .sorted(Comparator
+                            .comparing((KbDocument d) -> d.getOrderNum() == null ? Integer.MAX_VALUE : d.getOrderNum())
+                            .thenComparing(d -> d.getId() == null ? Long.MAX_VALUE : d.getId()))
+                    .toList();
+
+            for (KbDocument doc : children) {
+                buildZipEntries(allDocs, doc, entryPath, assetsRootPrefix, zos, exportedAssetFileNames, usedEntryPaths);
             }
         }
     }
 
-    private String exportManagedMarkdownImages(String content, String documentDirectory,
-            java.util.zip.ZipOutputStream zos, Set<Long> exportedAssetIds) throws java.io.IOException {
-        Matcher matcher = MANAGED_MARKDOWN_IMAGE.matcher(content);
+    private String exportManagedMarkdownImages(String content, String documentDirectory, String assetsRootPrefix,
+            java.util.zip.ZipOutputStream zos, Map<Long, String> exportedAssetFileNames) throws java.io.IOException {
+        if (!StringUtils.hasText(content)) {
+            return content == null ? "" : content;
+        }
+        String rewritten = rewriteManagedImages(content, MANAGED_MARKDOWN_IMAGE, 1, 2, 3,
+                documentDirectory, assetsRootPrefix, zos, exportedAssetFileNames);
+        rewritten = rewriteManagedImages(rewritten, MANAGED_HTML_IMAGE, 1, 3, 4,
+                documentDirectory, assetsRootPrefix, zos, exportedAssetFileNames);
+        return rewritten;
+    }
+
+    private String rewriteManagedImages(String content, Pattern pattern, int prefixGroup, int assetIdGroup,
+            int suffixGroup, String documentDirectory, String assetsRootPrefix,
+            java.util.zip.ZipOutputStream zos, Map<Long, String> exportedAssetFileNames) throws java.io.IOException {
+        Matcher matcher = pattern.matcher(content);
         StringBuffer rewritten = new StringBuffer();
         while (matcher.find()) {
-            Long assetId = Long.valueOf(matcher.group(3));
-            KbAsset asset = assetService.getAssetPublic(assetId);
-            String assetFileName = assetId + "_" + safeAssetFileName(asset.getFileName());
-            String zipAssetPath = "assets/" + assetFileName;
-
-            if (exportedAssetIds.add(assetId)) {
-                zos.putNextEntry(new java.util.zip.ZipEntry(zipAssetPath));
-                try (java.io.InputStream input = assetService.getAssetContentPublic(assetId)) {
-                    input.transferTo(zos);
-                }
-                zos.closeEntry();
+            Long assetId = Long.valueOf(matcher.group(assetIdGroup));
+            String assetFileName = ensureAssetExported(assetId, assetsRootPrefix, zos, exportedAssetFileNames);
+            if (!StringUtils.hasText(assetFileName)) {
+                // 资产缺失或读取失败时保留原始链接，避免中断整个目录导出
+                matcher.appendReplacement(rewritten, Matcher.quoteReplacement(matcher.group(0)));
+                continue;
             }
-
+            String relativePath = relativeAssetPath(documentDirectory, assetsRootPrefix, assetFileName);
             matcher.appendReplacement(rewritten, Matcher.quoteReplacement(
-                    matcher.group(1) + relativeAssetPath(documentDirectory, assetFileName) + matcher.group(4)));
+                    matcher.group(prefixGroup) + relativePath + matcher.group(suffixGroup)));
         }
         matcher.appendTail(rewritten);
         return rewritten.toString();
     }
 
-    private static String relativeAssetPath(String documentDirectory, String assetFileName) {
-        if (!StringUtils.hasText(documentDirectory)) {
+    private String ensureAssetExported(Long assetId, String assetsRootPrefix,
+            java.util.zip.ZipOutputStream zos, Map<Long, String> exportedAssetFileNames) throws java.io.IOException {
+        if (exportedAssetFileNames.containsKey(assetId)) {
+            return exportedAssetFileNames.get(assetId);
+        }
+
+        KbAsset asset;
+        try {
+            asset = assetService.getAssetPublic(assetId);
+        } catch (RuntimeException e) {
+            log.warn("导出 ZIP 时跳过不存在或不可访问的资源: assetId={}", assetId, e);
+            exportedAssetFileNames.put(assetId, MISSING_ASSET_MARKER);
+            return MISSING_ASSET_MARKER;
+        }
+
+        String assetFileName = assetId + "_" + safeAssetFileName(asset.getFileName());
+        String zipAssetPath = StringUtils.hasText(assetsRootPrefix)
+                ? assetsRootPrefix + "/assets/" + assetFileName
+                : "assets/" + assetFileName;
+
+        byte[] assetBytes;
+        try (java.io.InputStream input = assetService.getAssetContentPublic(assetId)) {
+            assetBytes = input.readAllBytes();
+        } catch (RuntimeException | java.io.IOException e) {
+            log.warn("导出 ZIP 时读取资源内容失败，跳过该资源: assetId={}", assetId, e);
+            exportedAssetFileNames.put(assetId, MISSING_ASSET_MARKER);
+            return MISSING_ASSET_MARKER;
+        }
+
+        zos.putNextEntry(new java.util.zip.ZipEntry(zipAssetPath));
+        zos.write(assetBytes);
+        zos.closeEntry();
+        exportedAssetFileNames.put(assetId, assetFileName);
+        return assetFileName;
+    }
+
+    private static String relativeAssetPath(String documentDirectory, String assetsRootPrefix, String assetFileName) {
+        String relativeDir = documentDirectory == null ? "" : documentDirectory;
+        if (StringUtils.hasText(assetsRootPrefix)) {
+            if (relativeDir.equals(assetsRootPrefix)) {
+                relativeDir = "";
+            } else if (relativeDir.startsWith(assetsRootPrefix + "/")) {
+                relativeDir = relativeDir.substring(assetsRootPrefix.length() + 1);
+            }
+        }
+        if (!StringUtils.hasText(relativeDir)) {
             return "assets/" + assetFileName;
         }
-        int depth = documentDirectory.split("/").length;
+        int depth = relativeDir.split("/").length;
         return "../".repeat(depth) + "assets/" + assetFileName;
     }
 
+    private static String safeEntryName(String rawName) {
+        String cleaned = rawName == null ? "" : rawName.trim().replaceAll("[\\\\/:*?\"<>|]", "_");
+        if (!StringUtils.hasText(cleaned) || ".".equals(cleaned) || "..".equals(cleaned)) {
+            return "untitled";
+        }
+        return cleaned;
+    }
+
+    private static String uniqueEntryPath(String parentPath, String baseName, String extension,
+            Set<String> usedEntryPaths) {
+        String prefix = StringUtils.hasText(parentPath) ? parentPath + "/" : "";
+        String candidate = prefix + baseName + extension;
+        int suffix = 2;
+        while (!usedEntryPaths.add(candidate.toLowerCase(java.util.Locale.ROOT))) {
+            candidate = prefix + baseName + " (" + suffix + ")" + extension;
+            suffix++;
+        }
+        return candidate;
+    }
+
     private static String safeAssetFileName(String fileName) {
-        String safeName = StringUtils.hasText(fileName) ? fileName : "asset";
-        return safeName.replaceAll("[\\\\/:*?\"<>|]", "_");
+        String safeName = StringUtils.hasText(fileName) ? fileName.trim() : "asset";
+        safeName = safeName.replaceAll("[\\\\/:*?\"<>|\\s()#?%]", "_");
+        if (!StringUtils.hasText(safeName) || ".".equals(safeName) || "..".equals(safeName)) {
+            return "asset";
+        }
+        return safeName;
     }
 }

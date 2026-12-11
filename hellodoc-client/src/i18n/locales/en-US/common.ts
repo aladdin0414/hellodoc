@@ -302,6 +302,7 @@ export default {
         newSubDoc: 'New subdocument',
         publishAll: 'Publish all',
         unpublishAll: 'Unpublish all',
+        exportZip: 'Export ZIP',
         moveUp: 'Move up',
         moveDown: 'Move down',
         copyToKb: 'Copy to another knowledge base…',
