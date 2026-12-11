@@ -1,5 +1,17 @@
 # Changelog
 
+## [v3.9.1] - 2026-12-11
+
+### 更新说明
+
+- fix: 修复目录导出 ZIP 时因子树查询依赖 path 导致子目录与文档缺失为空的问题
+- feat: 目录右键菜单新增导出 ZIP 功能并完善本地图片资源打包与相对路径替换
+
+### Changelog
+
+- fix: fix empty folder ZIP exports caused by subtree queries relying on stale ltree paths instead of parent_id
+- feat: add folder context-menu ZIP export with self-contained image assets and local relative path rewriting
+
 ## [v3.9.0] - 2026-12-10
 
 ### 更新说明
