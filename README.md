@@ -1,53 +1,47 @@
 # HelloDoc
 
+[![License: MIT](https://img.shields.io/github/license/aladdin0414/hellodoc)](LICENSE)
+[![GitHub Release](https://img.shields.io/github/v/release/aladdin0414/hellodoc)](https://github.com/aladdin0414/hellodoc/releases)
+[![Docker Hub](https://img.shields.io/docker/pulls/aladdin0414/hellodoc)](https://hub.docker.com/r/aladdin0414/hellodoc)
+
 English | [简体中文](README_ZH.md)
 
-**An AI-native, self-hosted knowledge base for your documents and the AI tools you use.**
+**A self-hosted team knowledge base with native MCP (Model Context Protocol) support.**
 
-Organize notes and team documentation in one place. Connect a compatible AI client through MCP to search and read authorized documents, help summarize information, and save results back into your knowledge base.
+Organize notes and team documentation in one place, and give **Claude, Cursor, Codex**, or any compatible MCP client permission-controlled access to search, read, summarize, and write back to your knowledge base.
 
-[Get started with Docker](#run-with-docker) · [Connect an MCP client](#connect-an-mcp-client) · [View releases](https://github.com/aladdin0414/hellodoc/releases) · [中文文档](README_ZH.md)
+[Quick Start (Docker)](#quick-start-with-docker) · [Connect MCP Client](#connect-an-mcp-client) · [MCP Guide](docs/mcp-guide.md) · [Releases](https://github.com/aladdin0414/hellodoc/releases)
 
+<!-- TODO: Replace or add a 30s demo GIF here showing MCP + HelloDoc in action -->
 ![HelloDoc knowledge base home showing separate spaces for engineering, teams, product design, and personal notes](docs/images/knowledge-bases-en.jpg)
 
-## From scattered notes to usable knowledge
+---
 
-- **Collect and organize:** create knowledge bases, arrange documents in nested folders, and find them with search. Control access with account permissions.
-- **Write and collaborate:** use rich text or Markdown for notes, project documentation, tables, code, formulas, and diagrams. Share knowledge bases with collaborators.
-- **Connect your AI tools:** use MCP with a compatible client to browse, search, read, create, and update authorized documents and organize folders. For example, ask your client to find related notes, summarize a discussion, and save the result in an appropriate folder.
-- **Run it your way:** deploy HelloDoc with Docker and access it through the web, mobile web, or Electron desktop client. The interface supports English and Chinese.
+## Why HelloDoc?
+
+Most self-hosted wikis weren't built for AI tool workflows, while local Markdown folders lack team permissions, asset hosting, and multi-device access. HelloDoc bridges both:
+
+- **Native Streamable HTTP MCP:** Generate a scoped access token in the UI and connect AI clients directly over HTTPS—no local folder syncing required. Every MCP read/write strictly respects the user's account permissions.
+- **Rich Editor Without Lock-in:** Write with rich text or Markdown, including **Mermaid diagrams, KaTeX math, GFM callouts, collapsible `<details>` blocks, tables, and code blocks**. Export any folder as a self-contained **ZIP archive** with standard Markdown and local image assets.
+- **Built-in AI Assistant (BYO Model):** Configure your own OpenAI-compatible provider for in-editor assistance while keeping your data on your own server.
+- **Self-Hosted Everywhere:** Run with Docker and PostgreSQL; access via Web, Mobile Web (`/m`), or the Electron desktop client (English & Chinese UI).
 
 ![HelloDoc rich-text editor showing the document tree, formatting toolbar, and a sample team document](docs/images/editor-en.jpg)
 
-HelloDoc can run on your own machine or server. Its built-in AI assistant requires a configured model; the model service is configured separately, so self-hosting HelloDoc does not by itself mean the model runs locally. MCP operations respect the account's permissions; available AI workflows depend on the connected client and model.
+> **Note on AI & Privacy:** HelloDoc runs on your own machine or server. Its built-in AI assistant requires an external or local OpenAI-compatible model endpoint configured by you—self-hosting HelloDoc does not by itself run an LLM locally.
 
-## Technology and repository layout
+---
 
-The frontend uses Vue 3, TypeScript, and Vite. The backend uses Java 17, Spring Boot 3, Spring Data JPA, and PostgreSQL. The desktop client uses Electron.
+## Quick Start with Docker
 
-```text
-hellodoc/
-├── hellodoc-client/       Vue web frontend
-├── hellodoc-server/       Spring Boot server
-├── hellodoc-desktop/      Electron client
-├── hellodoc-mcp-bridge/   Legacy stdio MCP bridge
-├── deploy/                Docker and remote deployment configuration
-├── docs/mcp-guide.md      MCP setup and tool reference
-├── .env.example           Local development and remote deployment template
-├── dev.sh                 Local development launcher
-└── build.sh               Web and server build script
-```
-
-## Run with Docker
-
-Docker and Docker Compose are required. This configuration runs HelloDoc and PostgreSQL.
+Docker and Docker Compose are required. This starts HelloDoc and PostgreSQL:
 
 ```bash
 mkdir hellodoc && cd hellodoc
 curl -O https://raw.githubusercontent.com/aladdin0414/hellodoc/main/deploy/docker-compose.hub.yml
 ```
 
-Create a `.env` file in the same directory and replace the placeholders:
+Create a `.env` file in the same directory:
 
 ```dotenv
 DB_USERNAME=postgres
@@ -57,21 +51,24 @@ ADMIN_PASSWORD=replace_with_a_strong_admin_password
 SERVER_PORT=8080
 ```
 
-PostgreSQL data is stored in `./postgres-data`. If an existing deployment used the default `uploads` directory inside the container, back up and migrate those files before changing the path or recreating the container.
+> Tip: Generate a random JWT secret with `openssl rand -hex 64`.
+
+Start the stack:
 
 ```bash
 docker compose -f docker-compose.hub.yml up -d
 ```
 
-Open `http://localhost:8080`. The initial administrator username is `admin` and the password is the configured `ADMIN_PASSWORD`. PostgreSQL is only accessible to containers on the Compose network by default. The default image is `aladdin0414/hellodoc:latest`; set `DOCKER_IMAGE` in `.env` to select a version.
+Open `http://localhost:8080` and sign in with username `admin` and your configured `ADMIN_PASSWORD`.
 
-To inspect startup, run `docker compose -f docker-compose.hub.yml ps` and `docker compose -f docker-compose.hub.yml logs -f`. If port 8080 is occupied, set `SERVER_PORT` in `.env`. Generate a random JWT secret with `openssl rand -hex 64`.
+- Inspect status/logs: `docker compose -f docker-compose.hub.yml ps` and `docker compose -f docker-compose.hub.yml logs -f`
+- Select a specific version by setting `DOCKER_IMAGE` in `.env` (default: `aladdin0414/hellodoc:latest`)
+- PostgreSQL data is stored in `./postgres-data` (back up database and data directories before upgrading)
 
-Back up the database and data directories before upgrading. The server runs applicable database migrations at startup. See [Docker Hub](https://hub.docker.com/r/aladdin0414/hellodoc) and [GitHub Releases](https://github.com/aladdin0414/hellodoc/releases) for images and versions.
+<details>
+<summary>Alternative: Deploy directly with <code>docker run</code> (without Compose)</summary>
 
-### Deploy directly with `docker run`
-
-To run PostgreSQL and HelloDoc without Compose, use the following commands for a new deployment. Docker and OpenSSL are required. Run them in a new directory to keep configuration and data together:
+Run these commands in a new directory to keep configuration and data together:
 
 ```bash
 mkdir hellodoc && cd hellodoc
@@ -85,7 +82,7 @@ EOF
 chmod 600 .env
 ```
 
-Keep `.env` secure: it contains the database password, JWT secret, and initial administrator password. Create a dedicated network and start PostgreSQL:
+Create a dedicated network and start PostgreSQL:
 
 ```bash
 docker network create hellodoc-net
@@ -96,13 +93,13 @@ docker run -d --name hellodoc-db --restart unless-stopped \
   -v "$(pwd)/postgres-data:/var/lib/postgresql/data" postgres:15-alpine
 ```
 
-Wait until the database is ready. If this command reports that it is not ready, wait and run it again:
+Wait until PostgreSQL is ready:
 
 ```bash
 docker exec hellodoc-db pg_isready -U postgres -d hellodoc
 ```
 
-Start the application:
+Start HelloDoc:
 
 ```bash
 docker run -d --name hellodoc --restart unless-stopped \
@@ -113,9 +110,12 @@ docker run -d --name hellodoc --restart unless-stopped \
   aladdin0414/hellodoc:latest
 ```
 
-Open `http://localhost:8080` and sign in as `admin` with the `ADMIN_PASSWORD` from `.env`; use `grep '^ADMIN_PASSWORD=' .env` to view the initial password. For remote access, replace `localhost` with the server address. To change the host port, adjust the first port in `-p 8080:8080`. The database, uploads, and logs persist in `postgres-data`, `data`, and `logs` in the current directory. If the container names or network already exist, inspect the existing deployment before proceeding to avoid overwriting data. The backup and restore commands below use Compose; for containers started directly, use `docker exec` to run the corresponding `pg_dump` and `pg_restore` commands.
+Open `http://localhost:8080` and sign in as `admin` with the `ADMIN_PASSWORD` from `.env` (`grep '^ADMIN_PASSWORD=' .env`).
 
-### Backup, restore, and failed first installs
+</details>
+
+<details>
+<summary>Backup, restore, and troubleshooting failed first installs</summary>
 
 Stop writes before backing up. From the Compose directory, save `.env`, the database dump, and uploads securely:
 
@@ -134,13 +134,53 @@ docker compose -f docker-compose.hub.yml exec -T hellodoc-db pg_restore -U postg
 docker compose -f docker-compose.hub.yml up -d
 ```
 
-Replace `postgres` with `DB_USERNAME` from `.env`. Retry `pg_isready` if the database is still starting. Restore only into an empty database, never directly over a production database; test recovery before upgrading.
+Replace `postgres` with `DB_USERNAME` from `.env`. Restore only into an empty database, never directly over a production database; test recovery before upgrading.
 
-If an old image failed on its first install with `kb_knowledge_base does not exist`, and you have confirmed that its database contains no data worth keeping, stop Compose, rename `postgres-data` as a backup, and restart with the fixed image to initialize a fresh database. If any data must be preserved, do not reset it; back it up and restore a valid backup or investigate the database first.
+If an old image failed on its first install with `kb_knowledge_base does not exist`, and you have confirmed that its database contains no data worth keeping, stop Compose, rename `postgres-data` as a backup, and restart with the fixed image to initialize a fresh database.
 
-## Local development
+</details>
 
-Requirements: Java 17, PostgreSQL, Node.js `^20.19.0` or `>=22.12.0`, and npm. The Node.js requirement follows the Vite version used by the project.
+---
+
+## Connect an MCP Client
+
+1. Sign in to HelloDoc and create a token under **MCP access tokens** in the avatar menu (shown once, revocable anytime).
+2. Connect any client supporting **Streamable HTTP** and Bearer tokens to `https://your-server/api/mcp`.
+
+For example, configure **Codex**:
+
+```bash
+codex mcp add hellodoc --url https://docs.example.com/api/mcp --bearer-token-env-var HELLODOC_MCP_TOKEN
+```
+
+Clients limited to stdio can use `hellodoc-mcp-bridge`. See the [MCP Guide](docs/mcp-guide.md) for permissions, pagination, concurrency conflicts, and retry behavior.
+
+---
+
+## Tech Stack & Repository Layout
+
+- **Frontend:** Vue 3, TypeScript, Vite
+- **Backend:** Java 17, Spring Boot 3, Spring Data JPA, PostgreSQL
+- **Desktop:** Electron
+
+```text
+hellodoc/
+├── hellodoc-client/       Vue web frontend
+├── hellodoc-server/       Spring Boot server
+├── hellodoc-desktop/      Electron client
+├── hellodoc-mcp-bridge/   Legacy stdio MCP bridge
+├── deploy/                Docker and remote deployment configuration
+├── docs/mcp-guide.md      MCP setup and tool reference
+├── .env.example           Local development and remote deployment template
+├── dev.sh                 Local development launcher
+└── build.sh               Web and server build script
+```
+
+---
+
+## Local Development
+
+Requirements: Java 17, PostgreSQL, Node.js `^20.19.0` or `>=22.12.0`, and npm.
 
 ```bash
 git clone https://github.com/aladdin0414/hellodoc.git
@@ -150,15 +190,17 @@ psql -U postgres -c "CREATE DATABASE hellodoc;"
 npm ci --prefix hellodoc-client
 ```
 
-Set the database connection, `JWT_SECRET`, and `ADMIN_PASSWORD` in `.env`. Configure a model if you need AI features. Start PostgreSQL, then run:
+Set the database connection, `JWT_SECRET`, and `ADMIN_PASSWORD` in `.env` (and model keys if you need AI features). Start PostgreSQL, then run:
 
 ```bash
 npm run dev
 ```
 
-The default frontend is `http://localhost:3000`, the backend is `http://localhost:8080`, and the mobile page is `http://localhost:3000/m`. `dev.sh` terminates processes using frontend port `3000` and the configured backend port. To keep those processes, run `npm run dev:server` and `npm run dev:client` separately in terminals.
+- Web: `http://localhost:3000` · API: `http://localhost:8080` · Mobile Web: `http://localhost:3000/m`
+- `dev.sh` terminates existing processes on frontend port `3000` and the configured backend port. Run `npm run dev:server` and `npm run dev:client` separately to keep them.
 
-Common commands:
+<details>
+<summary>Common build & test commands</summary>
 
 ```bash
 # Build the web frontend and server into dist/
@@ -174,33 +216,27 @@ npm run build
 (cd hellodoc-desktop && npm install && npm run dev)
 ```
 
-`npm run build` cleans and regenerates `dist/` and the server static resources directory. See the [deployment guide](deploy/README.md) for desktop packaging and remote deployment options.
+See the [deployment guide](deploy/README.md) for desktop packaging and remote deployment options.
+
+</details>
+
+---
 
 ## Configuration
 
 | Variable | Purpose |
 | --- | --- |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL connection for local development. Docker Hub Compose sets the container's `DB_URL` itself. |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL connection for local development. Docker Hub Compose sets `DB_URL` automatically. |
 | `JWT_SECRET` | JWT signing secret; use a random value of at least 64 bytes. |
-| `ADMIN_PASSWORD` | Password used when the `admin` account is first created; it does not reset an existing account. |
-| `SERVER_PORT` | Local development backend or Docker Hub Compose host port; defaults to `8080`. |
-| `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | AI model configuration; set these for your model provider. |
-| `VITE_API_TARGET`, `VITE_WS_TARGET` | API and WebSocket proxy targets for the frontend development server. |
-| `HELLODOC_PUBLIC_URL` | Optional public service address for MCP document source links; Compose users must pass it into the application container. |
+| `ADMIN_PASSWORD` | Initial password for `admin`; does not reset an existing account. |
+| `SERVER_PORT` | Backend / Docker host port; defaults to `8080`. |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | OpenAI-compatible AI model configuration. |
+| `VITE_API_TARGET`, `VITE_WS_TARGET` | API and WebSocket proxy targets for local frontend dev. |
+| `HELLODOC_PUBLIC_URL` | Optional public URL for MCP document source links. |
 
 See [.env.example](.env.example) for the complete template and [docker-compose.hub.yml](deploy/docker-compose.hub.yml) for Compose variables.
 
-## Connect an MCP client
-
-Sign in to HelloDoc and create a token under **MCP access tokens** in the avatar menu. The token is displayed once and can be revoked. Clients supporting Streamable HTTP and Bearer tokens can connect to `https://your-server/api/mcp` with the token in the `Authorization` header. HTTPS is recommended.
-
-For example, provide the token through an environment variable using a secure method, then configure Codex:
-
-```bash
-codex mcp add hellodoc --url https://docs.example.com/api/mcp --bearer-token-env-var HELLODOC_MCP_TOKEN
-```
-
-The environment variable must be available whenever Codex starts. Clients limited to stdio can use `hellodoc-mcp-bridge`. See the [MCP guide](docs/mcp-guide.md) for permissions, pagination, concurrency conflicts, and retry behavior.
+---
 
 ## License
 
