@@ -198,6 +198,15 @@ const showTrashModal = ref(false)
 const handleTrashRestored = () => {
     fetchDocuments(true)
 }
+
+// 文档信息弹窗状态
+const showDocInfoModal = ref(false)
+const docInfoTarget = ref<DocListItem | null>(null)
+const handleOpenDocInfo = (doc: DocListItem) => {
+    showContextMenu.value = false
+    docInfoTarget.value = doc
+    showDocInfoModal.value = true
+}
 const filteredCopyableKbs = computed(() => {
     if (!kbSearchQuery.value.trim()) return copyableKbs.value
     const query = kbSearchQuery.value.toLowerCase()
@@ -1119,14 +1128,15 @@ const handleSidebarItemClick = (doc: DocListItem & { depth?: number }, event: Mo
             :show-kb-copy-dialog="showKbCopyDialog" :kb-search-query="kbSearchQuery"
             :filtered-copyable-kbs="filteredCopyableKbs" :selected-kb-for-copy="selectedKbForCopy"
             :copy-loading="copyLoading" :set-create-input-ref="setCreateInputRef"
-            :show-trash-modal="showTrashModal" :kb-id="kbId"
+            :show-trash-modal="showTrashModal" :show-doc-info-modal="showDocInfoModal"
+            :doc-info-target="docInfoTarget" :kb-id="kbId"
         @update-show-context-menu="showContextMenu = $event"
             @update-show-create-modal="showCreateModal = $event" @update-new-name="newName = $event"
             @confirm-create="handleConfirmCreate" @start-inline-create="startInlineCreate"
             @folder-toggle-status="handleFolderToggleStatus" @export-zip="handleExportZip" @move-direction="handleMove"
             @copy-to-kb="handleCopyToKb" @open-move-modal="openMoveModal" @duplicate="handleDuplicate"
             @start-rename="startRename" @toggle-status="handleToggleStatus" @set-cover="handleSetCover"
-            @set-icon-color="handleSetIconColor"
+            @set-icon-color="handleSetIconColor" @open-doc-info="handleOpenDocInfo"
             @delete-doc="handleDelete" @update-show-move-modal="showMoveModal = $event"
             @update-selected-target-folder-id="selectedTargetFolderId = $event" @toggle-move-folder="toggleMoveFolder"
             @confirm-move="handleConfirmMove" @update-show-delete-modal="showDeleteModal = $event"
@@ -1134,6 +1144,7 @@ const handleSidebarItemClick = (doc: DocListItem & { depth?: number }, event: Mo
             @update-kb-search-query="kbSearchQuery = $event" @update-selected-kb-for-copy="selectedKbForCopy = $event"
             @confirm-copy-to-kb="confirmCopyToKb"
             @update-show-trash-modal="showTrashModal = $event"
+            @update-show-doc-info-modal="showDocInfoModal = $event"
             @trash-restored="handleTrashRestored" />
     </div>
 

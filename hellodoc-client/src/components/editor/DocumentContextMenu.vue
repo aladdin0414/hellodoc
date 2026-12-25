@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Copy, Download, FileCheck, FileX, Plus, FileText, Ban } from 'lucide-vue-next'
+import { Copy, Download, FileCheck, FileX, Plus, FileText, Ban, Info } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { sortDocuments } from '../../utils/documentTree'
 
@@ -79,6 +79,7 @@ const emit = defineEmits<{
     toggleStatus: [doc: DocLike]
     setCover: [doc: DocLike]
     setIconColor: [doc: DocLike, color: string]
+    openDocInfo: [doc: DocLike]
     deleteDoc: [doc: DocLike]
 }>()
 
@@ -231,6 +232,15 @@ const safeDocAction = (handler: (doc: DocLike) => void, doc: DocLike | null) => 
                 <span>{{ contextTargetDoc?.isCover ? t('editorMenu.unsetCover') : t('editorMenu.setCover') }}</span>
             </button>
         </template>
+        <template v-if="!isMultiSelected && contextTargetDoc">
+            <div class="h-px bg-slate-100 dark:bg-gray-700 my-1"></div>
+            <button @click="safeDocAction((doc) => emit('openDocInfo', doc), contextTargetDoc)"
+                class="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 hover:text-indigo-600 flex items-center space-x-2.5 transition-colors font-medium">
+                <Info :size="15" class="text-slate-400 dark:text-slate-500 flex-shrink-0" />
+                <span>{{ contextTargetDoc.type === 'folder' ? t('editorMenu.folderInfo') : t('editorMenu.docInfo') }}</span>
+            </button>
+        </template>
+        <div class="h-px bg-slate-100 dark:bg-gray-700 my-1"></div>
         <button @click="safeDocAction((doc) => emit('deleteDoc', doc), contextTargetDoc)"
             class="w-full text-left px-4 py-2 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 flex items-center space-x-2.5 transition-colors font-medium">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

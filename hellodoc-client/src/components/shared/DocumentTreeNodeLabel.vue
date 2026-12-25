@@ -63,14 +63,14 @@ const isPublishedFile = (doc: TreeNodeLike) => doc.type === 'file' && doc.status
 
 <template>
     <div class="flex items-center flex-1 min-w-0">
-        <span v-if="doc.type === 'folder'" :class="folderChevronClass" class="w-5 h-5 shrink-0 flex items-center justify-center">
+        <span v-if="doc.type === 'folder'" :class="folderChevronClass" class="doc-tree-chevron w-5 h-5 shrink-0 flex items-center justify-center">
             <ChevronDown v-if="expanded" :size="14" />
             <ChevronRight v-else :size="14" />
         </span>
         <span v-else :class="filePlaceholderClass" class="w-5 h-5 shrink-0"></span>
 
         <!-- 文件夹图标容器 (保证统一基准与舒适的 mr-3 间距) -->
-        <span v-if="doc.type === 'folder'" class="w-5 h-5 mr-3 shrink-0 flex items-center justify-center">
+        <span v-if="doc.type === 'folder'" class="doc-tree-icon w-5 h-5 mr-3 shrink-0 flex items-center justify-center">
             <component :is="expanded ? FolderOpen : Folder" :size="16"
                 :class="[doc.isCover ? 'text-yellow-500 dark:text-yellow-400' : folderIconClass]"
                 :style="getFolderIconStyle(doc)" />
@@ -78,7 +78,7 @@ const isPublishedFile = (doc: TreeNodeLike) => doc.type === 'file' && doc.status
 
         <!-- 文件图标容器 (保证与文件夹图标完全相同的宽度与 mr-3 间距) -->
         <template v-else>
-            <span class="relative w-5 h-5 mr-3 shrink-0 flex items-center justify-center">
+            <span class="doc-tree-icon relative w-5 h-5 mr-3 shrink-0 flex items-center justify-center">
                 <FileText :size="16"
                     :class="getFileIconClass(doc)"
                     :style="getFileIconStyle(doc)" />

@@ -5,6 +5,7 @@ import MoveItemDialog from './dialogs/MoveItemDialog.vue'
 import DeleteConfirmDialog from './dialogs/DeleteConfirmDialog.vue'
 import CopyToKbDialog from './dialogs/CopyToKbDialog.vue'
 import TrashDialog from './dialogs/TrashDialog.vue'
+import DocumentInfoDialog from './dialogs/DocumentInfoDialog.vue'
 
 interface DocLike {
     id: number
@@ -47,6 +48,8 @@ defineProps<{
     copyLoading: boolean
     setCreateInputRef: (el: any) => void
     showTrashModal: boolean
+    showDocInfoModal: boolean
+    docInfoTarget: DocLike | null
     kbId: number
     selectedDocIds?: Set<number>
 }>()
@@ -67,6 +70,7 @@ const emit = defineEmits<{
     toggleStatus: [doc: DocLike]
     setCover: [doc: DocLike]
     setIconColor: [doc: DocLike, color: string]
+    openDocInfo: [doc: DocLike]
     deleteDoc: [doc: DocLike]
     updateShowMoveModal: [value: boolean]
     updateSelectedTargetFolderId: [value: number | null]
@@ -79,6 +83,7 @@ const emit = defineEmits<{
     updateSelectedKbForCopy: [value: any]
     confirmCopyToKb: []
     updateShowTrashModal: [value: boolean]
+    updateShowDocInfoModal: [value: boolean]
     trashRestored: []
 }>()
 </script>
@@ -101,6 +106,7 @@ const emit = defineEmits<{
         @toggle-status="(doc: any) => emit('toggleStatus', doc)"
         @set-cover="(doc: any) => emit('setCover', doc)"
         @set-icon-color="(doc: any, color: any) => emit('setIconColor', doc, color)"
+        @open-doc-info="(doc: any) => emit('openDocInfo', doc)"
         @delete-doc="(doc: any) => emit('deleteDoc', doc)" />
 
     <CreateItemDialog :visible="showCreateModal" :create-type="createType" :new-name="newName" :creating="creating"
@@ -124,4 +130,7 @@ const emit = defineEmits<{
     <TrashDialog :visible="showTrashModal" :kb-id="kbId"
         @close="emit('updateShowTrashModal', false)"
         @restored="emit('trashRestored')" />
+
+    <DocumentInfoDialog :visible="showDocInfoModal" :kb-id="kbId" :target-doc="docInfoTarget"
+        :documents="documents" @close="emit('updateShowDocInfoModal', false)" />
 </template>

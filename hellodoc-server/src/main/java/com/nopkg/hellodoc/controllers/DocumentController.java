@@ -57,6 +57,11 @@ public class DocumentController {
                         OffsetDateTime createdAt, OffsetDateTime updatedAt, Long authorId) {
         }
 
+        record KbDocInfo(Long id, String name, String type, String status, Boolean isCover, Boolean isEncrypted,
+                        Integer version, Long viewCount, Integer charCount, Long authorId, String authorName,
+                        String lastEditorName, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+        }
+
         record CreateDocRequest(String name, String type, Long parentId, Integer orderNum, String content,
                         String paperBgColor, String paperBgImage, Map<String, Object> extraMeta) {
         }
@@ -88,6 +93,69 @@ public class DocumentController {
                 documentService.incrementViewCount(docId);
                 long viewCount = (doc.getViewCount() == null ? 0 : doc.getViewCount()) + 1;
                 return ApiResponse.success(toDocItem(doc, documentService.getContent(doc.getId()), viewCount));
+        }
+
+        @GetMapping("/api/kb/{kbId}/documents/{docId}/info")
+        @Operation(summary = "Get document metadata info", description = "Get document or folder metadata without incrementing view count")
+        @RequireDocRole(DocRole.VIEWER)
+        public ApiResponse<KbDocInfo> getDocumentInfo(@PathVariable Long kbId, @PathVariable Long docId) {
+                KbDocument doc = documentService.getById(docId);
+                if (!Objects.equals(doc.getKb().getId(), kbId)) {
+                        throw new BusinessException(ApiResponse.Code.RESOURCE_NOT_FOUND, "Document not found in kb");
+                }
+                Set<Long> userIds = new java.util.HashSet<>();
+                if (doc.getAuthorId() != null) {
+                        userIds.add(doc.getAuthorId());
+                }
+
+                Long lastEditorId = null;
+                Integer charCount = null;
+                if (doc.getType() == com.nopkg.hellodoc.enums.DocType.FILE) {
+                        if (!Boolean.TRUE.equals(doc.getIsEncrypted())) {
+                                String content = documentService.getContent(doc.getId());
+                                charCount = content == null ? 0 : content.replaceAll("\\s+", "").length();
+                        }
+                        try {
+                                List<KbDocumentRevision> revisions = documentService.listRevisions(currentUserId(), kbId, docId);
+                                if (revisions != null && !revisions.isEmpty()) {
+                                        lastEditorId = revisions.get(0).getAuthorUserId();
+                                        if (lastEditorId != null) {
+                                                userIds.add(lastEditorId);
+                                        }
+                                }
+                        } catch (Exception ignored) {
+                                // 无修订查看权限或私密文档时回退为创建人
+                        }
+                }
+
+                Map<Long, SysUser> users = userIds.isEmpty() ? Map.of() : kbService.loadUsersByIds(userIds);
+                String authorName = resolveUserDisplayName(users.get(doc.getAuthorId()));
+                String lastEditorName = lastEditorId != null
+                                ? resolveUserDisplayName(users.get(lastEditorId))
+                                : authorName;
+
+                return ApiResponse.success(new KbDocInfo(
+                                doc.getId(),
+                                doc.getName(),
+                                doc.getType().getValue(),
+                                doc.getStatus().getValue(),
+                                doc.getIsCover(),
+                                doc.getIsEncrypted(),
+                                doc.getCurrentVersion() == null ? 0 : doc.getCurrentVersion(),
+                                doc.getViewCount() == null ? 0L : doc.getViewCount(),
+                                charCount,
+                                doc.getAuthorId(),
+                                authorName,
+                                lastEditorName,
+                                doc.getCreatedAt(),
+                                doc.getUpdatedAt()));
+        }
+
+        private String resolveUserDisplayName(SysUser user) {
+                if (user == null) return "";
+                if (user.getNickname() != null && !user.getNickname().isBlank()) return user.getNickname();
+                if (user.getRealName() != null && !user.getRealName().isBlank()) return user.getRealName();
+                return "";
         }
 
         @GetMapping("/api/docs/recent")

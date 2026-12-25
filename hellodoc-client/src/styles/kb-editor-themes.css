@@ -28,27 +28,27 @@
 }
 
 [data-editor-theme='geist'] {
-    --kb-bg-canvas: #fafafa;
-    --kb-bg-sidebar: #f4f4f5;
+    --kb-bg-canvas: #f4f4f5;
+    --kb-bg-sidebar: #fafafa;
     --kb-bg-surface: #ffffff;
     --kb-bg-elevated: #ffffff;
     --kb-bg-hover: rgba(0, 0, 0, 0.04);
-    --kb-bg-active: #111111;
-    --kb-bg-active-text: #ffffff;
+    --kb-bg-active: rgba(0, 0, 0, 0.065);
+    --kb-bg-active-text: #09090b;
     --kb-bg-code: #f4f4f5;
     --kb-text-primary: #09090b;
-    --kb-text-secondary: #52525b;
+    --kb-text-secondary: #3f3f46;
     --kb-text-muted: #9ca3af;
     --kb-text-ghost: #d4d4d8;
     --kb-border: #e4e4e7;
     --kb-border-strong: #18181b;
-    --kb-accent: #09090b;
-    --kb-accent-text: #09090b;
-    --kb-accent-dim: rgba(9, 9, 11, 0.07);
-    --kb-radius: 4px;
-    --kb-paper-bg: transparent;
-    --kb-paper-border: transparent;
-    --kb-paper-radius: 0px;
+    --kb-accent: #18181b;
+    --kb-accent-text: #18181b;
+    --kb-accent-dim: rgba(9, 9, 11, 0.065);
+    --kb-radius: 6px;
+    --kb-paper-bg: #ffffff;
+    --kb-paper-border: rgba(0, 0, 0, 0.065);
+    --kb-paper-radius: 10px;
 }
 
 [data-editor-theme='architect'] {
@@ -353,10 +353,46 @@
     font-weight: 500 !important;
 }
 
+/* Geist 主题：柔和选中态（浅灰底 + 左侧 2.5px 细黑指示条）与侧栏图标降噪 */
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row .doc-tree-chevron {
+    opacity: 0.45 !important;
+    transition: opacity 0.15s ease, color 0.15s ease !important;
+}
+
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row .doc-tree-icon svg:not([style*='color']):not(.text-yellow-500):not(.text-yellow-400) {
+    opacity: 0.72 !important;
+    transition: opacity 0.15s ease, color 0.15s ease !important;
+}
+
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row:hover .doc-tree-chevron,
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row:hover .doc-tree-icon svg,
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected .doc-tree-chevron,
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected .doc-tree-icon svg {
+    opacity: 1 !important;
+}
+
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected::before {
+    display: block !important;
+    content: "" !important;
+    position: absolute !important;
+    top: 5px !important;
+    bottom: 5px !important;
+    left: max(0px, calc((var(--tree-depth) - 1) * 16px + 20px)) !important;
+    width: 2.5px !important;
+    border-radius: 999px !important;
+    background-color: #18181b !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+}
+
+[data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected {
+    font-weight: 600 !important;
+}
+
 [data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected,
 [data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected span:not(.kb-cover-badge),
 [data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected svg:not([style*='color']):not(.text-yellow-500):not(.text-yellow-400) {
-    color: #ffffff !important;
+    color: #09090b !important;
 }
 
 /* 极客主题下目录「封面」微徽标：黑白克制质感 */
@@ -372,13 +408,13 @@
 }
 
 [data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected .kb-cover-badge {
-    background-color: rgba(255, 255, 255, 0.14) !important;
-    border-color: rgba(255, 255, 255, 0.35) !important;
-    color: #ffffff !important;
+    background-color: #ffffff !important;
+    border-color: rgba(24, 24, 27, 0.25) !important;
+    color: #18181b !important;
 }
 
 [data-editor-theme='geist'] .doc-sidebar .doc-tree-row--selected .kb-tree-ext {
-    color: rgba(255, 255, 255, 0.72) !important;
+    color: #71717a !important;
 }
 
 [data-editor-theme] .doc-sidebar .doc-tree-guide {
@@ -443,8 +479,49 @@
     color: var(--kb-text-primary) !important;
 }
 
-[data-editor-theme='architect'] .doc-editor-header {
+[data-editor-theme='architect'] .doc-editor-header,
+[data-editor-theme='geist'] .doc-editor-header {
     background-color: var(--kb-bg-surface) !important;
+}
+
+/* Geist 主题顶栏精简：次要操作（修订记录 / 浏览）收为无边框纯图标，突出 AI 助手与发布 */
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--revisions,
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--browse {
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    border-color: transparent !important;
+    justify-content: center !important;
+    color: #71717a !important;
+}
+
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--revisions:hover,
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--browse:hover {
+    background-color: var(--kb-bg-hover) !important;
+    border-color: transparent !important;
+    color: var(--kb-text-primary) !important;
+}
+
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--revisions span,
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--browse span {
+    display: none !important;
+}
+
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--revisions svg,
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--browse svg {
+    width: 15px !important;
+    height: 15px !important;
+}
+
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--ai {
+    color: var(--kb-text-primary) !important;
+    background-color: #ffffff !important;
+    border-color: #e4e4e7 !important;
+}
+
+[data-editor-theme='geist'] .doc-editor-header .doc-header-btn--ai:hover {
+    background-color: #fafafa !important;
+    border-color: #d4d4d8 !important;
 }
 
 [data-editor-theme] .doc-editor-header input {
@@ -570,8 +647,47 @@
     border-bottom: 1px solid var(--kb-border) !important;
 }
 
-[data-editor-theme='architect'] .visual-toolbar {
+[data-editor-theme='architect'] .visual-toolbar,
+[data-editor-theme='geist'] .visual-toolbar {
     background-color: var(--kb-bg-surface) !important;
+}
+
+/* Geist 主题工具栏统一：消除默认黄底红字 A 的突兀感，并将 + 插入与格式激活态明确区分 */
+[data-editor-theme='geist'] .visual-toolbar .color-letter {
+    color: var(--kb-text-primary) !important;
+    background-color: transparent !important;
+    font-weight: 600 !important;
+    padding: 0 3px !important;
+}
+
+[data-editor-theme='geist'] .visual-toolbar button.is-active .color-letter {
+    color: var(--kb-text-primary) !important;
+}
+
+[data-editor-theme='geist'] .visual-toolbar .color-bar {
+    height: 2px !important;
+    bottom: 4px !important;
+    left: 7px !important;
+    right: 7px !important;
+}
+
+[data-editor-theme='geist'] .visual-toolbar button:not(.is-active) .color-bar {
+    background-color: #18181b !important;
+}
+
+[data-editor-theme='geist'] .visual-toolbar button.toolbar-btn.is-primary {
+    background-color: #ffffff !important;
+    color: var(--kb-text-primary) !important;
+    border: 1px solid #e4e4e7 !important;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.02) !important;
+    padding: 0 9px !important;
+}
+
+[data-editor-theme='geist'] .visual-toolbar button.toolbar-btn.is-primary:hover,
+[data-editor-theme='geist'] .visual-toolbar button.toolbar-btn.is-primary.is-open {
+    background-color: #fafafa !important;
+    border-color: #d4d4d8 !important;
+    color: var(--kb-text-primary) !important;
 }
 
 [data-editor-theme] .visual-toolbar .toolbar-group {
@@ -682,6 +798,12 @@
     color: var(--kb-text-primary) !important;
 }
 
+[data-editor-theme='geist'] .visual-editor .page-container {
+    border: 1px solid var(--kb-paper-border) !important;
+    border-radius: var(--kb-paper-radius) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.025), 0 8px 24px -12px rgba(0, 0, 0, 0.05) !important;
+}
+
 [data-editor-theme]:not([data-editor-theme='architect']) .visual-editor .page-container:not([style*='background-color']) {
     background-color: var(--kb-bg-surface) !important;
 }
@@ -691,6 +813,11 @@
     color: var(--kb-text-primary) !important;
     font-size: 15px !important;
     line-height: 1.75 !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror {
+    font-size: 14.5px !important;
+    line-height: 1.8 !important;
 }
 
 [data-editor-theme] .visual-editor .ProseMirror h1 {
@@ -709,10 +836,25 @@
     border-bottom: 1px solid var(--kb-border) !important;
 }
 
+[data-editor-theme='geist'] .visual-editor .ProseMirror h2 {
+    font-size: 18.5px !important;
+    margin-top: 2em !important;
+    margin-bottom: 0.75em !important;
+    padding-bottom: 0 !important;
+    border-bottom: none !important;
+}
+
 [data-editor-theme] .visual-editor .ProseMirror h3 {
     font-size: 16.5px !important;
     font-weight: 600 !important;
     color: var(--kb-text-primary) !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror h3 {
+    font-size: 15px !important;
+    color: #18181b !important;
+    margin-top: 1.45em !important;
+    margin-bottom: 0.5em !important;
 }
 
 [data-editor-theme] .visual-editor .ProseMirror p,
@@ -720,10 +862,48 @@
     color: var(--kb-text-secondary) !important;
 }
 
+[data-editor-theme='geist'] .visual-editor .ProseMirror > p {
+    margin: 0.85em 0 !important;
+    line-height: 1.8 !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror li p {
+    margin: 0.15em 0 !important;
+    line-height: 1.78 !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror ul[data-type='taskList'] li > div > p {
+    margin: 0 0 0.25em 0 !important;
+    line-height: 1.78 !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror ul[data-type='taskList'] li > label {
+    padding-top: 5px !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror ul,
+[data-editor-theme='geist'] .visual-editor .ProseMirror ol {
+    margin: 0.6em 0 0.9em !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror li {
+    margin: 0.25em 0 !important;
+    line-height: 1.78 !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror ul > li::marker {
+    color: #c4c4cc !important;
+}
+
 [data-editor-theme] .visual-editor .ProseMirror strong,
 [data-editor-theme] .visual-editor .ProseMirror b {
     color: var(--kb-text-primary) !important;
     font-weight: 600 !important;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror strong,
+[data-editor-theme='geist'] .visual-editor .ProseMirror b {
+    color: #18181b !important;
 }
 
 [data-editor-theme] .visual-editor .ProseMirror pre {
@@ -815,7 +995,7 @@
     border-right: none !important;
     border-bottom: 1px solid color-mix(in srgb, var(--kb-border) 55%, transparent) !important;
     background: transparent !important;
-    padding: 11px 16px 11px 0 !important;
+    padding: 10px 12px !important;
     text-align: left !important;
     vertical-align: top !important;
 }
@@ -853,7 +1033,7 @@
 
 [data-editor-theme] .visual-editor .ProseMirror .tableWrapper th,
 [data-editor-theme] .visual-editor .ProseMirror .tableWrapper td {
-    transition: padding-left 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .tableWrapper.is-table-focused {
@@ -873,7 +1053,6 @@
 [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused th,
 [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused td {
     box-shadow: inset -1px 0 0 rgba(15, 23, 42, 0.06) !important;
-    padding-left: 12px !important;
 }
 
 .dark [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th,
@@ -883,13 +1062,6 @@
 [data-editor-theme='obsidian'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th,
 [data-editor-theme='obsidian'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td {
     box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.07) !important;
-}
-
-[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th:first-child,
-[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table td:first-child,
-[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused th:first-child,
-[data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused table.is-table-focused td:first-child {
-    padding-left: 12px !important;
 }
 
 [data-editor-theme] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused > table th:last-child,
@@ -904,6 +1076,12 @@
     background: rgba(99, 102, 241, 0.045) !important;
     box-shadow: inset 0 0 0 1.5px rgba(99, 102, 241, 0.35) !important;
     border-radius: 3px;
+}
+
+[data-editor-theme='geist'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused th.is-active-cell,
+[data-editor-theme='geist'] .visual-editor .ProseMirror.ProseMirror-focused .is-table-focused td.is-active-cell {
+    background: rgba(24, 24, 27, 0.035) !important;
+    box-shadow: inset 0 0 0 1.5px rgba(24, 24, 27, 0.28) !important;
 }
 
 /* ==========================================================================
@@ -958,6 +1136,11 @@
     background-color: var(--kb-accent) !important;
     border-color: var(--kb-accent) !important;
     color: #ffffff !important;
+}
+
+/* Geist 主题顶栏已提供醒目的 AI 助手入口，隐藏右下角冗余悬浮球以保持画布留白纯净 */
+.kb-ai-fab[data-editor-theme='geist'] {
+    display: none !important;
 }
 
 /* ==========================================================================

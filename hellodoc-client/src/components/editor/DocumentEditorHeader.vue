@@ -111,7 +111,7 @@ onUnmounted(() => {
 
             <template v-if="!isMobile">
                 <button v-if="currentDoc.type === 'file'" @click="emit('openAiAssistant')"
-                    class="p-2 rounded-xl border transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
+                    class="doc-header-btn--ai p-2 rounded-xl border transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
                     :class="waitingForAiSync
                         ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
                         : 'text-slate-500 dark:text-gray-400 hover:text-indigo-600 hover:bg-slate-50 dark:hover:bg-gray-700 border-slate-200/60 dark:border-gray-600'"
@@ -125,7 +125,7 @@ onUnmounted(() => {
                 </button>
 
                 <button v-if="currentDoc.type === 'file'" @click="emit('openRevisions')"
-                    class="text-slate-500 dark:text-gray-400 hover:text-indigo-600 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 border border-slate-200/60 dark:border-gray-600 transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
+                    class="doc-header-btn--revisions text-slate-500 dark:text-gray-400 hover:text-indigo-600 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 border border-slate-200/60 dark:border-gray-600 transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
                     :title="t('editor.revisions')">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -138,7 +138,7 @@ onUnmounted(() => {
                     name: 'PublicView',
                     params: { kbId: kbId, docId: currentDoc.id }
                 }" target="_blank"
-                    class="text-slate-500 dark:text-gray-400 hover:text-indigo-600 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 border border-slate-200/60 dark:border-gray-600 transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
+                    class="doc-header-btn--browse text-slate-500 dark:text-gray-400 hover:text-indigo-600 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 border border-slate-200/60 dark:border-gray-600 transition-all flex items-center space-x-1.5 hover:-translate-y-0.5 active:scale-95"
                     :title="t('editor.browseKb')">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
