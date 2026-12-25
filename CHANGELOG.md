@@ -1,5 +1,15 @@
 # Changelog
 
+## [v3.9.4] - 2026-12-25
+
+### 更新说明
+
+- perf: 清理后端未使用的 Redis、Flexmark、Jsoup 与 AWS S3 异步 Netty 依赖，并将 Docker 镜像改造为 Alpine 3.20 + jlink 精简 JRE 与 Spring Boot 分层打包，同时调优默认 JVM 内存、GC 与 Tomcat/HikariCP 线程连接池配置
+
+### Changelog
+
+- perf: remove unused backend Redis, Flexmark, Jsoup, and AWS S3 async Netty dependencies, migrate Docker images to Alpine 3.20 with a jlink-trimmed JRE and Spring Boot layered packaging, and tune default JVM memory, GC, and Tomcat/HikariCP pool settings
+
 ## [v3.9.3] - 2026-12-25
 
 ### 更新说明
