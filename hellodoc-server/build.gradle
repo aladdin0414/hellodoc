@@ -37,9 +37,6 @@ dependencies {
     implementation 'org.flywaydb:flyway-database-postgresql'
     runtimeOnly 'org.postgresql:postgresql'
 
-    // Redis
-    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-
     // Security & Auth
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
     runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
@@ -49,9 +46,7 @@ dependencies {
     implementation 'io.modelcontextprotocol.sdk:mcp-core:1.1.5'
     implementation 'io.modelcontextprotocol.sdk:mcp-json-jackson2:1.1.5'
 
-    // Markdown & HTML & Diff Processing
-    implementation 'com.vladsch.flexmark:flexmark-all:0.64.8'
-    implementation 'org.jsoup:jsoup:1.18.3'
+    // Diff Processing
     implementation 'org.bitbucket.cowwoc:diff-match-patch:1.2'
 
     // Swagger / OpenAPI
@@ -60,8 +55,10 @@ dependencies {
     // Apache Commons & Utilities
     implementation 'org.apache.commons:commons-lang3:3.17.0'
 
-    // S3 Storage (MinIO / AWS S3)
-    implementation 'software.amazon.awssdk:s3:2.29.35'
+    // S3 Storage (MinIO / AWS S3，仅使用同步 S3Client，排除未使用的 Netty 异步客户端)
+    implementation('software.amazon.awssdk:s3:2.29.35') {
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+    }
 
     // Lombok (Optional developer productivity)
     compileOnly 'org.projectlombok:lombok'
