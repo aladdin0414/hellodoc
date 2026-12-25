@@ -1,5 +1,21 @@
 # Changelog
 
+## [v3.9.3] - 2026-12-25
+
+### 更新说明
+
+- feat: 目录右键菜单新增文档信息/目录信息查看弹窗，支持查看创建人、创建时间、最后修改人、最后修改时间、版本、字数、浏览次数及一键复制文档 ID（支持中英文国际化）
+- style: 优化 Geist 主题编辑体验，柔和目录选中态与侧栏图标降噪，统一工具栏颜色图标，精简顶栏次要按钮并移除冗余 AI 悬浮球，调优正文排版层级与纸张质感，精简页面宽度版式选项文案
+- fix: 修复 Geist 主题任务清单复选框与文字错位，以及表格聚焦编辑时单元格内容左右跳动问题
+- docs: 优化英文 README 首屏结构与 MCP 核心卖点
+
+### Changelog
+
+- feat: add a Document/Folder Info modal to the directory context menu showing creator, creation time, last editor, last modified time, version, character count, view count, and one-click document ID copy with full i18n support
+- style: refine the Geist editor theme with a softer active sidebar selection, quieter directory icons, unified monochrome toolbar color button, streamlined header actions without redundant floating AI button, improved typography hierarchy and paper styling, and cleaner page width layout labels
+- fix: fix task list checkbox alignment in the Geist theme and prevent table cell text from shifting horizontally when focusing or blurring a table
+- docs: refine English README above-the-fold structure and core MCP highlights
+
 ## [v3.9.2] - 2026-12-11
 
 ### 更新说明
